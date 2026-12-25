@@ -54,14 +54,18 @@ function createGfx(canvas, THREE) {
   // ---------- Загрузка ----------
   const url = (p) => (g.base || '') + 'assets/' + p; let done = 0, total = 1, bg = false; const tick = () => { if (bg) return; done++; if (g.onProgress) g.onProgress(Math.min(1, done / total)); };
   const need = async (p, how) => { const r = await fetch(url(p)); if (!r.ok) throw new Error(p + ' ' + r.status); return r[how](); };
-  async function gz(p) { const r = await fetch(url(p)); if (!r.ok) throw new Error(p + ' ' + r.status); let n = 0; const count = new TransformStream({ transform(c, q) { n += c.byteLength; if (!bg) LOAD.bytes(c.byteLength); q.enqueue(c); } }), b = await new Response(r.body.pipeThrough(count).pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(); if (!bg) setTimeout(() => LOAD.bytes(-n), 60); tick(); return b; }
+  async function gz(p) { let n = 0; const b = await unzip(url(p), bg ? null : (k) => { n += k; LOAD.bytes(k); }); if (n) setTimeout(() => LOAD.bytes(-n), 60); tick(); return b; }
   const json = async (p) => { const j = await need(p, 'json'); tick(); return j; };
   async function image(p) { const im = new Image(); im.src = url(p); await im.decode(); tick(); return im; }
   async function tex(p, o = {}) { const t = new THREE.Texture(await image(p)); t.colorSpace = o.srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.wrapS = t.wrapT = o.clamp ? THREE.ClampToEdgeWrapping : THREE.RepeatWrapping; t.flipY = !!o.flip; t.anisotropy = o.aniso || 4; t.generateMipmaps = o.mip !== false; t.minFilter = o.mip === false ? THREE.LinearFilter : THREE.LinearMipmapLinearFilter; t.needsUpdate = true; renderer.initTexture(t); return t; }
-  async function layers(p, srgb) {                   // полоса квадратов → массив текстур
+  async function pixels(p) {                         // полоса квадратов → точки слоёв подряд
     const im = await image(p), w = im.width, n = im.height / w, c = document.createElement('canvas'); c.width = w; c.height = im.height; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0); const d = new Uint8Array(x.getImageData(0, 0, w, im.height).data.buffer), row = w * 4;
     for (let k = 0; k < n; k++) for (let y = 0; y < w / 2; y++) { const a = (k * w + y) * row, b = (k * w + w - 1 - y) * row, t = d.slice(a, a + row); d.copyWithin(a, b, b + row); d.set(t, b); }   // v снизу вверх, как в Blender
-    const t = new THREE.DataArrayTexture(d, w, w, n); t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.format = THREE.RGBAFormat; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 6; t.needsUpdate = true; renderer.initTexture(t); t.image.data = null; c.width = c.height = 1; return t;
+    c.width = c.height = 1; return { d, w, n };
+  }
+  async function layers(p, srgb) {                   // точки в памяти не держим: после потери контекста они читаются из файла заново
+    const { d, w, n } = await pixels(p);
+    const t = new THREE.DataArrayTexture(d, w, w, n); t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.format = THREE.RGBAFormat; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 6; t.needsUpdate = true; renderer.initTexture(t); t.image.data = null; return t;
   }
   const attr = (a, n, norm) => new THREE.BufferAttribute(a, n, norm);
   function decode(m, buf, flip) { const P = new Uint16Array(buf, m.pos, m.n * 3), p = new Float32Array(m.n * 3); for (let i = 0; i < m.n; i++) for (let k = 0; k < 3; k++) p[i * 3 + k] = m.lo[k] + P[i * 3 + k] * (m.dir !== undefined && k === 2 ? -m.sp : m.sp); /* у замка глубина записана вперёд, в Three она идёт в −z */ const u = new Uint16Array(buf, m.uv, m.n * 2), q = new Float32Array(m.n * 2); for (let i = 0; i < q.length; i++) q[i] = flip && i & 1 ? 1 - u[i] / m.uvs : u[i] / m.uvs; const ge = new THREE.BufferGeometry(); ge.setAttribute('position', attr(p, 3)); ge.setAttribute('aUv', attr(q, 2)); ge.setIndex(attr(m.wide ? new Uint32Array(buf, m.idx, m.i) : new Uint16Array(buf, m.idx, m.i), 1)); return ge; }
@@ -73,7 +77,7 @@ function createGfx(canvas, THREE) {
     const T = g.tex; [T.glass, T.fire, T.boom] = await Promise.all([tex('t/glass.webp', { clamp: true, flip: true, aniso: 8 }), tex('fx/fire.webp', { clamp: true, flip: true }), tex('fx/boom.webp', { clamp: true, flip: true })]);
     await Promise.all([...Object.keys(chJ).map(async (k) => { g.chars[k] = await three('z/', k, { clamp: true, flip: true }); }), ...(moJ.tex || []).map(async (k) => { T[k] = await three('g/', k, { flip: true }); })]);
     T.fx = fxAtlas(); buildChars(chJ, chB, new Anims(anJ, anB)); for (const [k, m] of Object.entries(moJ)) if (k !== 'tex') { const ge = decode(m, moB, true); ge.setAttribute('aNor', attr(new Int8Array(moB, m.nor, m.n * 4), 4, true)); g.models[k] = ge; }
-    g.reU = { tRe: { value: null }, uReM: { value: new THREE.Matrix4() }, uReOn: f1(1) }; buildFx(); buildPost(); buildProps(); g.fling = createFling(g); g.fling.loadItems({ json, gz, decode, tex }); await Promise.all([...also, id].map((q) => loadPlace(q))); await loadBeasts(g, ['g_dragon', 'g_owl', 'g_fox', 'g_unicorn', 'owl', 'key']); use(id); if (g.onLoad) g.onLoad(); if (g.onProgress) g.onProgress(1); bg = true;
+    g.reU = { tRe: { value: null }, uReM: { value: new THREE.Matrix4() }, uReOn: f1(1) }; buildFx(); buildPost(); buildProps(); g.fling = createFling(g); await Promise.all([g.fling.loadItems({ json, gz, decode, tex }), ...[...also, id].map((q) => loadPlace(q))]); await loadBeasts(g, ['g_dragon', 'g_owl', 'g_fox', 'g_unicorn', 'owl', 'key']); use(id); if (g.onLoad) g.onLoad(); if (g.onProgress) g.onProgress(1); bg = true;
   }
   function fxAtlas() {                                // 4×4: 0 дым, 1 свечение, 2 россыпь, 3 облачко пепла, 4 кольцо, 5 осколок, 6 звезда вспышки, 7 трасса, 8–11 пепел, 12 тень, 13 вспышка-2, 14 искра, 15 пыль
     const N = 256, c = document.createElement('canvas'); c.width = c.height = N * 4; const x = c.getContext('2d', { willReadFrequently: true }), at = (i, f) => { x.save(); x.translate((i % 4) * N + N / 2, Math.floor(i / 4) * N + N / 2); x.beginPath(); x.rect(-N / 2, -N / 2, N, N); x.clip(); f(); x.restore(); };
@@ -93,17 +97,20 @@ function createGfx(canvas, THREE) {
 
   // ---------- Места ----------
   // Полосы текстур общие для мест живут в кэше со счётчиком: своя полоса уходит из памяти вместе с местом
-  const strips = {}; const strip = (p, srgb) => { const q = strips[p] || (strips[p] = { n: 0, t: layers(p, srgb) }); q.n++; return q.t; }, unstrip = (p) => { const q = strips[p]; if (q && --q.n <= 0) { delete strips[p]; q.t.then((t) => t.dispose()); } };
+  const strips = {}, free = (t) => t.then((x) => x.dispose(), () => {}); const strip = (p, srgb) => { let q = strips[p]; if (!q) { q = strips[p] = { p, n: 0, t: layers(p, srgb) }; q.t.catch(() => { if (strips[p] === q) delete strips[p]; }); } q.n++; return q; }, unstrip = (q) => { if (--q.n > 0) return; if (strips[q.p] === q) delete strips[q.p]; free(q.t); };
   const FOES_OF = (id) => [...new Set([...(THEMES[id] || []).flatMap((t) => Object.keys(t.mix)), BOSS_OF[id], ...(FOES[BOSS_OF[id]] ? [FOES[BOSS_OF[id]].call[0]] : [])])].filter((k) => k && !LOOKS[k]);
   g.loadPlace = loadPlace; g.loaded = new Set();
-  function loadPlace(id) {                          // повтор возвращает то же обещание; нет файла — место рисуется замком
-    if (g.places[id]) return g.places[id]; return (g.places[id] = (async () => {
-      let src = (g.alias && g.alias[id]) || id; const own = src, r = await fetch(url('loc/' + src + '.json')); let j; if (r.ok) j = await r.json(); else { src = 'castle'; j = await need('loc/castle.json', 'json'); } tick(); if (src === own && j.path) setPlace(id, j);
-      const X = j.tex, L = {}, names = []; const [buf, ls, ld, gh] = await Promise.all([gz('loc/' + src + '.bin.gz'), tex('loc/' + src + '_lm_sky.webp', { clamp: true, flip: true }), tex('loc/' + src + '_lm_dyn.webp', { clamp: true, flip: true }), tex((X.h || 't/ground_h') + '.webp', { flip: true }), ...['A', 'B', 'C', 'P'].flatMap((k) => ['d', 'n'].map(async (f) => { const n = X[k] + '_' + f + '.webp'; names.push(n); L[k + f] = await strip('' + n, f === 'd'); })), loadBeasts(g, FOES_OF(id))]);
-      const P = buildPlace(id, j, buf, { ...L, ls, ld, gh }); P.names = names; if (renderer.compile && bg) { scene.add(P.grp); renderer.compile(P.grp, cam, scene); scene.remove(P.grp); } g.loaded.add(id); return P;
-    })().catch((e) => { delete g.places[id]; throw e; }));
+  function loadPlace(id) {                          // повтор возвращает то же обещание, а после отказа качает заново
+    if (g.places[id]) return g.places[id]; const held = [], own = [], mine = (t) => (own.push(t), t); return (g.places[id] = (async () => {
+      const src = (g.alias && g.alias[id]) || id, j = await json('loc/' + src + '.json'); if (!j.path || !j.mark || (id === 'home' && !j.mark.cam)) throw new Error('loc/' + src + ': нет меток'); setPlace(id, j);
+      const X = j.tex, L = {}; const [buf, ls, ld, gh] = await Promise.all([gz('loc/' + src + '.bin.gz'), mine(tex('loc/' + src + '_lm_sky.webp', { clamp: true, flip: true })), mine(tex('loc/' + src + '_lm_dyn.webp', { clamp: true, flip: true })), mine(tex((X.h || 't/ground_h') + '.webp', { flip: true })), ...['A', 'B', 'C', 'P'].flatMap((k) => ['d', 'n'].map(async (f) => { const q = strip(X[k] + '_' + f + '.webp', f === 'd'); held.push(q); L[k + f] = await q.t; })), loadBeasts(g, FOES_OF(id))]);
+      const P = buildPlace(id, j, buf, { ...L, ls, ld, gh }); P.held = held; if (renderer.compile && bg) { scene.add(P.grp); renderer.compile(P.grp, cam, scene); scene.remove(P.grp); } g.loaded.add(id); return P;
+    })().catch((e) => { held.forEach(unstrip); own.forEach(free); delete g.places[id]; throw e; }));
   }
-  async function drop(id) { const q = g.places[id]; if (!q) return; delete g.places[id]; g.loaded.delete(id); const P = await q; scene.remove(P.grp); P.grp.traverse((o) => { if (o.geometry && o.geometry !== quad && o.geometry !== full) o.geometry.dispose(); if (o.material) o.material.dispose(); }); P.T.ls.dispose(); P.T.ld.dispose(); P.T.gh.dispose(); P.names.forEach(unstrip); const keep = new Set(['g_dragon', 'g_owl', 'g_fox', 'g_unicorn', 'owl', 'key', ...Object.keys(g.places).flatMap(FOES_OF)]); freeBeasts(g, FOES_OF(id).filter((k) => !keep.has(k))); log3('drop ' + id); }
+  async function drop(id) { const q = g.places[id]; if (!q) return; delete g.places[id]; g.loaded.delete(id); const P = await q; scene.remove(P.grp); P.grp.traverse((o) => { if (o.geometry && o.geometry !== quad && o.geometry !== full) o.geometry.dispose(); if (o.material) o.material.dispose(); }); P.T.ls.dispose(); P.T.ld.dispose(); P.T.gh.dispose(); P.held.forEach(unstrip); const keep = new Set(['g_dragon', 'g_owl', 'g_fox', 'g_unicorn', 'owl', 'key', ...Object.keys(g.places).flatMap(FOES_OF)]); freeBeasts(g, FOES_OF(id).filter((k) => !keep.has(k))); log3('drop ' + id); }
+  // Браузер отнял видеопамять: картинка стоит, пока её не вернут. Three сам заново заливает всё, кроме массивов текстур — их точек в памяти нет
+  canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); g.lost = performance.now(); if (g.onLost) g.onLost(); });
+  canvas.addEventListener('webglcontextrestored', async () => { try { await Promise.all(Object.values(strips).map(async (q) => { const t = await q.t; t.image.data = (await pixels(q.p)).d; t.needsUpdate = true; renderer.initTexture(t); t.image.data = null; })); g.lost = 0; if (g.onBack) g.onBack(); } catch (e) { console.error(e); if (g.onBack) g.onBack(e); } });
   const log3 = (m) => { if (g.verbose) console.log('[gfx] ' + m); };
   g.drop = drop;
   // Место на сцену. Остальные лежат в памяти невидимыми, лишние убирает drop

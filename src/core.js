@@ -287,7 +287,7 @@ const wornOf = (m, slot) => (m.wear && m.wear[slot]) || null, starsOf = (m, id) 
 function statsOf(m) {
   const L = (id) => LESSONS[id].v[lessonOf(m, id)], H = HOUSES[m.house] || {}, it = {}, lv = {}; for (const s of SLOT_ORDER) { const id = wornOf(m, s); lv[s] = id ? gearOf(m, s) - 1 : 0; if (id && ITEMS[id]) it[id] = Math.max(1, starsOf(m, id)); }
   const P = (id) => (it[id] ? itemPow(id, it[id]) : 0), D = (k, def) => { let v = def; for (const id in it) if (ITEMS[id][k] !== undefined) v = ITEMS[id][k]; return v; }, wand = wornOf(m, 'wand'), robe = wornOf(m, 'robe'), book = wornOf(m, 'book'), am = wornOf(m, 'amulet');
-  const hp = (robe ? D('hp', CFG.HP) : ITEMS.robe_rags.hp) + (it.book_red ? ITEMS.book_red.hp + 2 * (it.book_red - 1) : 0) + P('robe_pupil') + P('hat_iron') + GEAR.robe.k * lv.robe;
+  const hp = (robe ? (ITEMS[robe].hp !== undefined ? ITEMS[robe].hp : CFG.HP) : ITEMS.robe_rags.hp) + (it.book_red ? ITEMS.book_red.hp + 2 * (it.book_red - 1) : 0) + P('robe_pupil') + P('hat_iron') + GEAR.robe.k * lv.robe;
   return { it, hp, dmg: (1 + GEAR.wand.k * lv.wand) * (it.wand_ash ? P('wand_ash') : 1), spark: wand ? ITEMS[wand].dmg || 1 : ITEMS.wand_stick.dmg, rpm: wand ? ITEMS[wand].rpm || 1 : ITEMS.wand_stick.rpm, spread: wand ? ITEMS[wand].spread || 1 : ITEMS.wand_stick.spread,
     flicks: (wand && ITEMS[wand].flicks ? ITEMS[wand].flicks : wand ? CFG.FLICKS : ITEMS.wand_stick.flicks) + (it.bag_well ? 1 : 0), flickK: 1 + (it.bag_well ? P('bag_well') - 1 : 0), throw: D('throw', 1),
     head: 1 + GEAR.hat.k * lv.hat + P('hat_bent'), hint: wornOf(m, 'hat') ? (it.hat_owl ? 2 : 1) : 0, voidK: it.hat_owl ? P('hat_owl') : 1,
@@ -304,7 +304,8 @@ const rngOf = (run, salt) => mulberry32(((run.seed >>> 0) * 7919 + (run.n * 8 + 
 function createRun(seed, meta) {
   const m = { house: 'dragon', gear: {}, less: {}, best: 0, opened: {}, runs: 0, ...(meta || {}) }; m.own = { wand_stick: 1, robe_rags: 1, ...(m.own || {}) }; m.wear = { ...(m.wear || RAGS) }; const M = statsOf(m), n = Math.max(0, m.n | 0);
   const run = { v: 3, seed: seed || 1, meta: m, M, n, n0: n, leg: 0, at: 0, hp: M.hp, maxHp: M.hp, cards: {}, order: [], forms: { up: null, side: null, down: null }, pool: CARD_ORDER.filter((k) => isOpen(k, m)), xp: 0, lvl: 0, picks: 0, rolled: 0, took: 0, rerolls: 1 + (m.opened.reroll ? 1 : 0) + M.reroll, four: M.four, path: null, guard: 0, second: M.second > 0,
-    sparks: 0, sent: 0, on: 0, points: 0, kills: 0, heads: 0, flung: 0, found: [], kept: 0, best: { k: null, n: 0 }, extra: 0, time: 0, vk: 0, dist: 0, places: 0, learn: { ...(m.learn || {}) }, tries: {}, over: null };
+    sparks: 0, sent: 0, on: 0, points: 0, kills: 0, heads: 0, flung: 0, found: [], kept: 0, best: { k: null, n: 0 }, extra: 0, time: 0, vk: 0, dist: 0, places: 0, learn: { ...(m.learn || {}) }, tries: {}, over: null,
+    atDoor: false, doors: null, after: false, beaten: -1, got: {}, card: null, cardQ: [], dup: 0, dupIn: 0, mhp: M.hp };   // для «Продолжить»: у дверей привала (и какие двери); босс места побеждён; какие источники уже отдали находку; карточка, которую ещё не закрыли; искры за шестые дубли
   run.slots = run.forms; run.picks += M.ready + CFG.SKIP_PAGES * n; return run;
 }
 const has = (run, id) => run.cards[id] || 0, placeOf = (run) => PLACE_ORDER[run.n % 3], lapOf = (run) => Math.floor(run.n / 3) + 1;
@@ -373,22 +374,27 @@ function planLeg(run, P) {
 
 // ---------- Место ----------
 function createPlace(run) {
-  const P0 = PLACES[placeOf(run)], P = run.via !== undefined && run.via !== null && run.leg > 0 ? viaDoor(P0, (P0.doors[run.leg - 1] || [])[run.via]) : P0, g = gunStats(run), s0 = run.at || 0;
+  { const M = statsOf(run.meta); if (run.mhp !== undefined && M.hp !== run.mhp) { const d = M.hp - run.mhp; run.maxHp += d; run.hp = clampN(run.hp + Math.max(0, d), 1, run.maxHp); } run.M = M; run.mhp = M.hp; if ((run.dup || 0) > (run.dupIn || 0)) run.sparks += run.dup - run.dupIn; run.dupIn = run.dup || 0; run.slots = run.forms; }   /* снимок мог быть собран из начала участка и «кармана» (pocket): надетое пересчитывается, искры за дубли доплачиваются */
+  const P0 = PLACES[placeOf(run)], P = !run.atDoor && !run.after && run.via !== undefined && run.via !== null && run.leg > 0 ? viaDoor(P0, (P0.doors[run.leg - 1] || [])[run.via]) : P0, g = gunStats(run), s0 = run.at || 0;
   const W = { run, P, place: P.id, lap: lapOf(run), rnd: rngOf(run, 3), t: 0, clk: 0, base: s0, px: pathX(P, s0), fy: floorAt(P, s0), v: 0, foot: 0, mode: 'walk', walked: 0, stood: 0, z: [], nid: 1, ev: [], q: [], groups: [], junk: [], orbs: [], fuses: [], props: [], zones: [], boss: null, open: false, stop: null, sign: null, signs: 0, beast: null, thorn: null, deal: null, card: null, duel: null, lesson: null,
     aim: { yaw: 0, pitch: -0.02 }, hold: false, heldT: 0, freeT: 0, gun: g, ammo: g.mag, cd: 0, reload: 0, reloadT: 0, kick: 0, fresh: 0, fury: 0, furyT: 0, slow: 0, slowCd: 0, free: 0, casts: 0,
     flicks: flickMax(run), flickMax: flickMax(run), flung: 0, charge: null, parry: null, danger: null, style: { k: null, x: 1, t: 0 }, sh: null, shCd: 0, hush: 0, halt: 0, jinx: false, mute: false, web: 0, lock: 0, grab: null, in: { x: 0, y: 0, pts: [], d: [], hist: [] },
     shield: false, dodge: 0, safe: 0, slots: [null, null], ring: [], rage: 0, weary: 0, shots: 0, hits: 0, done: null, shapes: simShapes, target: null, look: 0, cold: 0, H: hardOf(depth(run, s0)) };
   W.haz = P.haz.map((h, i) => { const s = h.at ? h.at[1] : (h.s0 + h.s1) / 2, fy = floorAt(P, s); return { id: i + 1, kind: h.kind, s0: h.s0, s1: h.s1, s, x: h.at ? h.at[0] : h.x, side: h.side || 0, y: (h.at && h.at.length > 2 ? h.at[2] : h.y) - fy, fy, w: h.s1 - h.s0, r: h.r || 1.2, part: h.part || null, dead: false, t: 0 }; });   // y в файле места абсолютная; здесь — над своим полом (fy)
-  startLeg(W); return W;
+  // «Продолжить»: после босса — у открытого выхода, без босса и встреч; у дверей — привал с теми же дверьми, без лечения и наград; иначе участок с начала
+  if (run.after) { W.open = true; W.gate = 1e9; W.door0 = null; } else if (run.atDoor && run.doors) { W.gate = 1e9; W.door0 = null; W.mode = 'stop'; W.stop = stopOf(W, 0, [], 0); W.stop.seen = true; } else startLeg(W);
+  if (run.card) { W.card = run.card; W.cards = (run.cardQ || []).slice(); } return W;
 }
+// Привал: двери из run.doors, у каждой — куда смотреть
+function stopOf(W, heal, gifts, sent) { const run = W.run, P = W.P, D = PLACES[W.place].doors[run.leg - 1] || [], doors = run.doors.map((d) => ({ ...d })); doors.forEach((d, i) => { const q = D[i % (D.length || 1)] || { x: (i - (doors.length - 1) / 2) * 2.4, s: W.base + 9, y: 0, h: 3.6 }, g = angles(W, q.x, floorAt(P, q.s) + (q.y || 0) + q.h * 0.5, q.s); d.x = q.x; d.s = q.s; d.yaw = g[0]; d.pitch = g[1]; }); return { i: run.leg - 1, heal, gifts, sent, doors, aim: -1, t: 0 }; }
 function startLeg(W) {
   const run = W.run, P = W.P, leg = run.leg, a = leg ? P.stops[leg - 1] : 0, b = leg < P.stops.length ? P.stops[leg] : P.boss, r = rngOf(run, 77); W.shield = has(run, 'ward') > 0; W.dodge = Math.floor(run.M.dodge) + (r() < run.M.dodge % 1 ? 1 : 0); W.legSparks = run.sparks; W.groups = W.groups.filter((g) => !g.done).concat(planLeg(run, P)); W.mute = !!(run.path && run.path.hush); W.gate = leg < P.stops.length && P.doors[leg] ? P.doors[leg][0].s : 1e9; W.door0 = leg && P.doors[leg - 1] && P.doors[leg - 1][0].s > a ? P.doors[leg - 1][0].s : null;
   for (const p of P.props) if (p.s >= a && p.s < b && p.s > W.base - 1) { if (p.kind === 'key') W.props.push(keyAt(W, p.x, p.y || 2.3, p.s)); else if (PROPS[p.kind]) W.props.push(propAt(W, p.kind, p.x, p.s, p.y || 0)); }
   const spot = (kind, n) => { for (let i = 0, g = 0; i < n && g < 60; g++) { const s = a + 8 + r() * (b - a - 14), x = pathX(P, s) + (r() < 0.5 ? -1 : 1) * (1.6 + r() * 0.6); if (P.solids.some(([u, v, q]) => Math.hypot(u - x, v - s) < q + 0.4) || W.props.some((q) => Math.hypot(q.x - x, q.s - s) < 1.6) || inVoid(W, x, s)) continue; W.props.push(kind === 'key' ? keyAt(W, 0, 2.4, s) : propAt(W, kind, x, s, 0)); i++; } };
   spot('pot', has(run, 'pots') * 2); spot('chest', has(run, 'scout')); if (has(run, 'scout') && !W.props.some((q) => q.kind === 'key')) spot('key', 1);
 }
-const keyAt = (W, x, h, s, y = h + floorAt(W.P, s)) => ({ id: W.nid++, kind: 'key', x, y, s, x0: x, y0: y, s0: s, t: -1, hp: 1, dead: false, fy: floorAt(W.P, s) });
-const propAt = (W, kind, x, s, h) => ({ id: W.nid++, kind, x, y: floorAt(W.P, s) + h, s, fy: floorAt(W.P, s), hp: PROPS[kind].hp, dead: false, state: '', st: 0, T: 0, vx: 0, vy: 0, vs: 0 });   // y у предмета — низ, от нуля места (как было у котла)
+const keyAt = (W, x, h, s, y = h + floorAt(W.P, s)) => ({ id: W.nid++, src: 'key' + Math.round(s * 10), kind: 'key', x, y, s, x0: x, y0: y, s0: s, t: -1, hp: 1, dead: false, fy: floorAt(W.P, s) });
+const propAt = (W, kind, x, s, h) => ({ id: W.nid++, src: kind + Math.round(s * 10), kind, x, y: floorAt(W.P, s) + h, s, fy: floorAt(W.P, s), hp: PROPS[kind].hp, dead: false, state: '', st: 0, T: 0, vx: 0, vy: 0, vs: 0 });   // y у предмета — низ, от нуля места (как было у котла)
 function emit(W, k, o) { W.ev.push(Object.assign({ k, t: W.t }, o)); }
 
 function spawn(W, type, sp, g, elite) {
@@ -844,7 +850,7 @@ function bossGroup(W, type, n, at, gap) {
   const P = W.P, s0 = W.base, near = P.spawns.filter((q) => q.s > s0 + 6 && q.s < s0 + 20 && (q.y < 1 || FOES[type].weave || FOES[type].fly)), H = hardOf(depth(W.run, s0)); for (let i = 0; i < n; i++) { const sp = near.length ? near[(i * 2 + W.nid) % near.length] : { s: s0 + 13, x: pathX(P, s0) + (i % 2 ? -3 : 3), y: 0, kind: 'side' }; W.q.push({ t: W.t + at + i * gap, type, sp, g: { id: -1, hp: H.hp, v: H.v, dmg: H.dmg } }); } W.q.sort((a, b) => a.t - b.t);
 }
 function startBoss(W) { const P = W.P, n = W.run.n, H = hardOf(depth(W.run, P.boss)), type = BOSS_OF[P.id] || 'boss', s = Math.min(P.boss + 15, P.exit + 1); legReward(W); W.mode = 'boss'; W.bossT = 0; W.propT = 1.5; { const h = healRun(W.run, CFG.BOSS_PRE); if (h > 0.5) emit(W, 'heal', { n: h }); } spawn(W, type, { s, x: pathX(P, s), y: 0, kind: 'far' }, { id: -1, hp: (1 + CFG.BOSS_HP[0] * n) * Math.pow(CFG.BOSS_HP[1], n), v: 1, dmg: CFG.BOSS_DMG[n % 3] * Math.pow(CFG.LAP[1], Math.floor(n / 3)) }); emit(W, 'boss', { type }); bossGroup(W, FOES[type].call[0], 2, 4, 1.2); }
-function bossDown(W, z) { const run = W.run; run.points += CFG.BOSS_POINT; run.places++; run.picks++; run.rareNext = 'boss'; earn(W, 25 + 10 * run.n); healRun(run, CFG.BOSS_HEAL); W.open = true; W.mode = 'walk'; emit(W, 'bossdown', { id: z.id, type: z.type }); findItem(W, 'boss', z); }
+function bossDown(W, z) { const run = W.run, first = run.beaten !== run.n; run.beaten = run.n; run.after = true; run.at = W.base; if (first) { run.points += CFG.BOSS_POINT; run.places++; run.picks++; run.rareNext = 'boss'; earn(W, 25 + 10 * run.n); healRun(run, CFG.BOSS_HEAL); } W.open = true; W.mode = 'walk'; emit(W, 'bossdown', { id: z.id, type: z.type }); findItem(W, 'boss', z); }   /* победа засчитывается один раз на место похода; run.after — «Продолжить» вернёт к открытому выходу, а не к живому боссу */
 // Поединок лучей: узел дрожит между героем и боссом, палец держит на нём прицел. k: −1 — узел у героя, 1 — у босса
 function duelNode(W, z) { const D = W.duel, c = midOf(z), a = [W.px + 0.15, W.fy + CFG.EYE - 0.25, W.base + 0.9], u = 0.5 + 0.3 * D.k, w = 0.5 + 0.5 * Math.min(1, D.t / 1.5); D.x = a[0] + (c[0] - a[0]) * u + (Math.sin(D.t * 2.9 + 1) * 0.40 + Math.sin(D.t * 7.1) * 0.05) * w; D.y = a[1] + (c[1] + 0.3 - a[1]) * u + (Math.sin(D.t * 3.7) * 0.24 + Math.sin(D.t * 8.3 + 2) * 0.04) * w; D.s = a[2] + (c[2] - a[2]) * u; const g = angles(W, D.x, D.y, D.s); D.yaw = g[0]; D.pitch = g[1]; }
 function startDuel(W, z) { z.duels++; releaseSlot(W, z); z.state = 'duel'; z.st = 0; W.grab = null; W.sh = null; W.duel = { id: z.id, t: 0, T: CFG.DUEL[0], k: 0, hold: 0, on: false, x: 0, y: 0, s: 0, yaw: 0, pitch: 0 }; for (const j of W.junk) j.dead = true; duelNode(W, z); emit(W, 'duel', { id: z.id, T: CFG.DUEL[0] }); }
@@ -861,9 +867,8 @@ const unsent = (run) => Math.max(0, run.sparks - run.sent);
 // Награда за дверью приходит в конце участка: книга, вещь или искры. Зелье и сделка — сразу за дверью, череп — элитой на пути
 function legReward(W) { const run = W.run, p = run.path; if (!p || !p.sign || p.paid) return; p.paid = true; const k = p.k || 1; if (p.sign === 'book') { run.picks += k; if (p.mod) run.rareNext = run.rareNext || 'rare'; } else if (p.sign === 'chest') { findItem(W, p.mod || k > 1 ? 'elite' : 'door', null); if (k > 1) earn(W, 30); } else if (p.sign === 'coins') earn(W, (30 + 12 * run.n) * (p.mod ? 1.6 : 1) * k); else if (p.sign === 'skull' && k > 1) run.picks++; else return; emit(W, 'reward', { what: p.sign, x: k }); }
 function reachStop(W) {
-  const run = W.run, r = rngOf(run, 91), P = W.P; W.mode = 'stop'; W.v = 0; W.grab = null; W.sh = null; legReward(W); run.points += CFG.STOP_POINT; const heal = healRun(run, CFG.STOP_HEAL + run.M.brew), gifts = [pickOf(GIFTS, r)]; gifts.forEach((g) => gain(W, g, 12)); run.leg++; run.at = W.base; const sent = Math.round(unsent(run)); run.sent = run.sparks;
-  const doors = doorsOf(run, P), D = PLACES[W.place].doors[run.leg - 1] || []; doors.forEach((d, i) => { const q = D[i % (D.length || 1)] || { x: (i - (doors.length - 1) / 2) * 2.4, s: W.base + 9, y: 0, h: 3.6 }, g = angles(W, q.x, floorAt(P, q.s) + (q.y || 0) + q.h * 0.5, q.s); d.x = q.x; d.s = q.s; d.yaw = g[0]; d.pitch = g[1]; });
-  W.stop = { i: run.leg - 1, heal, gifts, sent, doors, aim: -1, t: 0 }; emit(W, 'stop', { i: run.leg - 1, heal, gifts, sent, doors });
+  const run = W.run, r = rngOf(run, 91), P = W.P; W.mode = 'stop'; W.v = 0; W.grab = null; W.sh = null; legReward(W); run.points += CFG.STOP_POINT; const heal = healRun(run, CFG.STOP_HEAL + run.M.brew), gifts = [pickOf(GIFTS, r)]; gifts.forEach((g) => gain(W, g, 12)); run.leg++; run.at = W.base; run.via = null; const sent = Math.round(unsent(run)); run.sent = run.sparks;
+  run.doors = doorsOf(run, P); run.atDoor = true; W.stop = stopOf(W, heal, gifts, sent); const doors = W.stop.doors; emit(W, 'stop', { i: run.leg - 1, heal, gifts, sent, doors });   /* двери решены один раз и лежат в run: «Продолжить» у дверей покажет те же */
   if (Object.keys(run.meta.own).length <= 2) findItem(W, 'owl', null);   // первая настоящая вещь обещана до первого привала: не нашёл в сундуке — принесла сова
 }
 // Дверь выбирают прицелом и открывают взмахом (letGo); эту же функцию зовёт касание по знаку
@@ -872,7 +877,7 @@ function openDoor(W, i) {
   W.P = viaDoor(P0, (P0.doors[run.leg - 1] || [])[i]); startLeg(W); W.gate = run.leg < P0.stops.length && P0.doors[run.leg] ? P0.doors[run.leg][0].s : 1e9; emit(W, 'door', { i, door: d.door, sign: d.sign, mod: d.mod });
   if (d.sign === 'potion') { const h = healRun(run, d.mod ? 45 : 30); run.potT = 45; emit(W, 'heal', { n: h }); }
   if (d.sign === 'portrait') { const D = dealOf(W); if (D) { W.deal = D; emit(W, 'deal', D); return true; } }
-  W.mode = 'walk'; W.stop = null; return true;
+  run.atDoor = false; W.mode = 'walk'; W.stop = null; return true;
 }
 function dealOf(W) {
   const run = W.run, r = rngOf(run, 133), ws = wordsOf(run), u = Math.round(unsent(run)), ok = DEAL_ORDER.filter((k) => (k === 'blood' ? run.hp > DEALS.blood.hp + 12 : k === 'swap' ? ws.length >= 2 : k === 'toll' ? u >= DEALS.toll.min : k === 'oath' ? run.maxHp > 55 && run.extra < 2 : true)), kind = pickOf(ok, r), d = DEALS[kind];
@@ -882,7 +887,7 @@ function answerDeal(W, yes) {
   const run = W.run, D = W.deal; if (!D) return false; W.deal = null;
   if (yes) { if (D.kind === 'blood') { run.hp = Math.max(1, run.hp - D.hp); run.picks++; run.rareNext = run.rareNext || 'rare'; } else if (D.kind === 'bet') { W.jinx = true; run.path.k = 2; } else if (D.kind === 'toll') { run.sparks -= D.sparks; findItem(W, 'deal', null); } else if (D.kind === 'oath') { run.maxHp -= D.hp; run.hp = Math.min(run.hp, run.maxHp); run.extra += D.n; W.flickMax = flickMax(run); W.flicks = Math.min(W.flickMax, W.flicks + D.n); } else if (D.kind === 'hush') { run.path.hush = true; W.mute = true; run.picks += D.n; }
     else if (D.kind === 'swap') { const ws = wordsOf(run), a = ws[0], b = ws[1], up = a.r <= b.r ? a : b; for (const q of [a, b]) delete run.cards[q.id + ':' + q.dir]; setForm(run, a.dir, b.id); setForm(run, b.dir, a.id); if (up.r < 3) run.cards[up.id] = up.r + 1; run.cards[b.id + ':' + a.dir] = has(run, b.id); run.cards[a.id + ':' + b.dir] = has(run, a.id); } }
-  emit(W, 'dealt', { kind: D.kind, yes: !!yes }); W.mode = 'walk'; W.stop = null; return true;
+  emit(W, 'dealt', { kind: D.kind, yes: !!yes }); run.atDoor = false; W.mode = 'walk'; W.stop = null; return true;
 }
 
 // ---------- Находки ----------
@@ -896,14 +901,17 @@ function rollItem(run, from, r) {
 function gainItem(o, id) { const own = o.own || (o.own = {}), was = own[id] || 0; if (was >= 5) { o.sparks = (o.sparks || 0) + CFG.STAR_SPARKS; return { id, isNew: false, stars: 5, was, sparks: CFG.STAR_SPARKS }; } own[id] = was + 1; (o.fresh || (o.fresh = {}))[id] = 1; return { id, isNew: !was, stars: was + 1, was }; }
 // Находка в бою: событие find, мир стоит, пока карточку не закроют (closeFind)
 function findItem(W, from, at) {
-  const run = W.run, id = rollItem(run, from, W.rnd); if (!id) return false; const m = run.meta, g = gainItem(m, id); if (g.sparks) { run.sparks += g.sparks; delete m.sparks; } delete m.fresh; run.found.push(id);
-  const slot = ITEMS[id].slot, c = { ...g, from: from === 'door' || from === 'owl' || from === 'deal' ? 'chest' : from, src: from, slot, cur: wornOf(m, slot), r: ITEMS[id].r, p: at ? [at.x, (at.fy || 0) + 0.7, at.s] : null }; (W.cards || (W.cards = [])).push(c); if (!W.card) W.card = W.cards.shift(); emit(W, 'find', c); return true;
+  const run = W.run, src = run.n + '/' + from + '/' + (from === 'boss' ? '' : at && at.d ? 'g' + at.g : at && at.src ? at.src : 'leg' + run.leg), got = run.got || (run.got = {}); if (src in got) return !!got[src];   /* источник уже сыграл (до «Продолжить»): второй раз не даёт ничего */
+  const id = rollItem(run, from, W.rnd); got[src] = id || 0; if (!id) return false; const m = run.meta, g = gainItem(m, id); if (g.sparks) { run.sparks += g.sparks; run.dup = (run.dup || 0) + g.sparks; run.dupIn = run.dup; delete m.sparks; } delete m.fresh; run.found.push(id);
+  const slot = ITEMS[id].slot, c = { ...g, from: from === 'door' || from === 'owl' || from === 'deal' ? 'chest' : from, src: from, slot, cur: wornOf(m, slot), r: ITEMS[id].r, p: at ? [at.x, (at.fy || 0) + 0.7, at.s] : null }; (W.cards || (W.cards = [])).push(c); if (!W.card) W.card = W.cards.shift(); run.card = W.card; run.cardQ = W.cards.slice(); emit(W, 'find', c); return true;
 }
 function wearItem(s, id, run) {     // надеть: в сохранении и, если идёт поход, в его снимке — числа пересчитываются сразу
   const slot = ITEMS[id] && ITEMS[id].slot; if (!slot) return false; if (s) { if (!starsOf(s, id)) return false; s.wear = { ...(s.wear || {}), [slot]: id }; if (s.fresh) delete s.fresh[id]; }
-  const r = run || (s && s.run); if (r && r.meta && starsOf(r.meta, id)) { r.meta.wear = { ...r.meta.wear, [slot]: id }; const was = r.M.hp; r.M = statsOf(r.meta); const d = r.M.hp - was; r.maxHp += d; r.hp = Math.max(1, Math.min(r.maxHp, r.hp + Math.max(0, d))); } return true;
+  const r = run || (s && s.run); if (r && r.meta && starsOf(r.meta, id)) { r.meta.wear = { ...r.meta.wear, [slot]: id }; const was = r.M.hp; r.M = statsOf(r.meta); r.mhp = r.M.hp; const d = r.M.hp - was; r.maxHp += d; r.hp = Math.max(1, Math.min(r.maxHp, r.hp + Math.max(0, d))); } return true;
 }
-function closeFind(W, wear) { const c = W.card; if (!c) return false; if (wear) { wearItem(null, c.id, W.run); refit(W); } W.card = W.cards && W.cards.length ? W.cards.shift() : null; return true; }
+function closeFind(W, wear) { const c = W.card, run = W.run; if (!c) return false; if (wear) { wearItem(null, c.id, run); refit(W); } W.card = W.cards && W.cards.length ? W.cards.shift() : null; run.card = W.card; run.cardQ = (W.cards || []).slice(); return true; }
+// «Карман» похода: то, что нельзя потерять и что не зависит от места. Снимок посреди участка = снимок его начала + pocket(run): метры и искры не смешиваются с началом того же участка
+const pocket = (run) => JSON.parse(JSON.stringify({ found: run.found, kept: run.kept, got: run.got || {}, card: run.card || null, cardQ: run.cardQ || [], dup: run.dup || 0, learn: run.learn, tries: run.tries, meta: run.meta }));
 // Найденное сразу твоё: перенос находок похода в сохранение (можно звать после каждой находки, повтор не удваивает)
 function keep(s, run) { for (let i = run.kept || 0; i < run.found.length; i++) { const g = gainItem(s, run.found[i]); if (g.sparks) s.sparks -= g.sparks; } run.kept = run.found.length; for (const k in run.learn) if (run.learn[k] === false) (s.tips || (s.tips = {}))['l_' + k] = 1;   /* искры за шестой дубль уже лежат в run.sparks */ for (const k of SLOT_ORDER) { const id = run.meta.wear[k]; if (id && starsOf(s, id)) s.wear[k] = id; } }
 
@@ -1006,7 +1014,7 @@ const canBook = (W) => W.run.picks > 0 && !W.done && !W.sign && !W.beast && !W.d
 // Страница взята или вещь надета посреди боя: палочка пересчитывается
 function refit(W) { const a = W.gun.mag; W.gun = gunStats(W.run); if (W.gun.mag > a) W.ammo = Math.min(W.gun.mag, W.ammo + W.gun.mag - a); W.ammo = Math.min(W.ammo, W.gun.mag); W.flickMax = flickMax(W.run); }
 // «Дальше» после босса: следующее место по кругу, здоровье и сборка остаются, добыча растёт
-function nextPlace(run) { run.n++; run.leg = 0; run.at = 0; run.path = null; run.via = null; run.on++; run.four = run.M.four; return createPlace(run); }
+function nextPlace(run) { run.n++; run.leg = 0; run.at = 0; run.path = null; run.via = null; run.after = false; run.atDoor = false; run.doors = null; run.on++; run.four = run.M.four; return createPlace(run); }
 
 // ---------- Итог похода и гостиная ----------
 const freshSave = () => ({ v: 3, house: null, sparks: 0, points: 0, gear: {}, less: {}, own: { wand_stick: 1, robe_rags: 1 }, wear: { ...RAGS }, fresh: {}, best: 0, passed: 0, opened: {}, runs: 0, run: null, mute: false, sway: true, all: false, tips: {} });
@@ -1014,7 +1022,7 @@ const freshSave = () => ({ v: 3, house: null, sparks: 0, points: 0, gear: {}, le
 function migrate(old) {
   const s = freshSave(); if (!old || typeof old !== 'object') return s; if (old.v >= 2) { const o = { ...s, ...old, v: 3, run: old.v === 3 ? old.run : null }; o.own = { ...s.own, ...(old.own || {}) }; o.wear = { ...(old.wear || s.wear) }; o.fresh = old.fresh || {}; return o; }
   const u = old.unlocks || {}, map = { last: 'last', fury: 'fury', reroll: 'reroll', startFan: 'fan' };
-  for (const k in map) if (u[k]) s.opened[map[k]] = 1; s.sparks = Math.max(0, Math.round(old.tokens || 0)) + (u.startStorm ? 600 : 0) + (old.run && !old.run.over ? Math.round(old.run.tokens || 0) : 0); s.best = Math.min(110, Math.round((old.best || 0) * 11)); s.runs = old.runs || 0; s.mute = !!old.mute; if (old.lang) s.lang = old.lang; s.all = !!old.unlockAll; return s;
+  for (const k in map) if (u[k]) s.opened[map[k]] = 1; s.sparks = Math.max(0, Math.round(old.tokens || 0)) + (u.startStorm ? 600 : 0) + (old.run && !old.run.over ? Math.round(old.run.tokens || 0) : 0); s.best = Math.min(110, Math.round((old.best || 0) * 11)); s.passed = clampN((old.nights | 0) - 1, 0, PLACE_ORDER.length); s.runs = old.runs || 0;   /* в первой версии nights — номер открытой ночи: пройденных на одну меньше */ s.mute = !!old.mute; if (old.lang) s.lang = old.lang; s.all = !!old.unlockAll; return s;
 }
 const metaOf = (s, n) => ({ house: s.house || 'dragon', gear: { ...s.gear }, less: { ...s.less }, own: { ...s.own }, wear: { ...s.wear }, best: s.best, opened: { ...s.opened }, all: s.all, runs: s.runs, learn: { side: !s.tips.l_side, combo: !s.tips.l_combo, parry: !s.tips.l_parry }, n: clampN(n | 0, 0, s.passed) });
 // Поход кончился: смерть отбирает половину искр, не отправленных совой; «Домой» после босса — всё с собой

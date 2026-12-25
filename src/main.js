@@ -15,11 +15,14 @@ const UI_CFG = {
   PLACES: 3,               // сколько мест открыто в этой сборке; дальше — победа
 };
 const $ = (s, r = document) => r.querySelector(s), log = (type, data) => console.log('[game] ' + JSON.stringify({ t: Math.round(performance.now()), type, ...data })), pic = (id, c = '') => `<img class="pic ${c}" src="assets/ico/${id}.webp" alt="" draggable="false">`, cpic = (k) => { const w = k.split(':')[0]; return WORDS[w] ? 'w_' + w : w; };
-const readSave = () => { try { const a = localStorage.getItem(UI_CFG.SAVE); if (a) return migrate(JSON.parse(a)); return migrate(JSON.parse(localStorage.getItem(UI_CFG.OLD) || 'null')); } catch (e) { return freshSave(); } };
+// Пройденные ночи старой игры засчитываются один раз: отметка лежит отдельно от сохранения, сброс прогресса их не возвращает
+const readSave = () => { try { const a = localStorage.getItem(UI_CFG.SAVE), old = localStorage.getItem(UI_CFG.OLD), s = migrate(JSON.parse(a || old || 'null')); if (old && !localStorage.getItem(UI_CFG.OLD + '.done')) { if (a) s.passed = Math.max(s.passed || 0, migrate(JSON.parse(old)).passed || 0); localStorage.setItem(UI_CFG.OLD + '.done', '1'); localStorage.setItem(UI_CFG.SAVE, JSON.stringify(s)); } return s; } catch (e) { return freshSave(); } };
 let save = readSave(); const store = () => { try { localStorage.setItem(UI_CFG.SAVE, JSON.stringify(save)); } catch (e) { /* приватный режим */ } };
-const want = save.lang || new URLSearchParams(location.search).get('lang') || (/^(ru|uk|be|kk)/i.test(navigator.language || '') ? 'ru' : 'en'), lang = TXT[want] ? want : 'ru', L = TXT[lang]; document.documentElement.lang = lang;
+const want = save.lang || new URLSearchParams(location.search).get('lang') || (/^(ru|uk|be|kk)/i.test(navigator.language || '') ? 'ru' : 'en'), HUD = {};
 let run = null, W = null, screen = 'load', gfx = null, scale = 1, acc = 0, last = 0, frozen = false, until = 0, clock = 0, evq = [], auto = null, sel = { gear: null, less: null };
 const el = { hud: $('#hud'), dist: $('#dist b'), zone: $('#dist span'), hp: $('#hp'), hpI: $('#hp i'), hpG: $('#hp u'), hpN: $('#hp b'), xp: $('#xp i'), lv: $('#lv'), cash: $('#cash b'), cross: $('#cross'), ticks: $('.ticks'), rl: $('.rl'), am: $('#cross .am'), hm: $('.hm'), fl: $('#cross .fl'), dg: $('#cross .dg'), inc: $('#cross .in'), toast: $('#toast'), hint: $('#hint'), ui: $('#ui'), boss: $('#boss'), stage: $('#stage'), dev: $('#dev'), word: $('#word'), belt: $('#belt'), hand: $('#hand'), free: $('#free'), tags: $('#tags'), trail: $('#hand i') };
+Object.assign(TXT.ru, { lostWay: 'Дорога не загрузилась', lostWayP: 'Проверь связь. Поход не пропадёт.', slowWay: 'Дорога грузится долго', again: 'Повторить' }); Object.assign(TXT.en, { lostWay: 'The way did not load', lostWayP: 'Check your connection. Your run is safe.', slowWay: 'The way is slow to load', again: 'Try again' });
+let L = TXT.ru; const setLang = (k) => { L = TXT[k] || TXT.ru; FAULT.ru = L === TXT.ru; document.documentElement.lang = FAULT.ru ? 'ru' : 'en'; el.free.textContent = L.free; for (const q in HUD) delete HUD[q]; }; setLang(want);
 const buzz = (p) => { try { if (!save.mute && navigator.vibrate) navigator.vibrate(p); } catch (e) { /* нет вибрации */ } }, calmMo = matchMedia('(prefers-reduced-motion: reduce)');
 const clampU = (v, a, b) => Math.max(a, Math.min(b, v)), mixU = (a, b, k) => a + (b - a) * k, stepU = (a, b, x) => { const t = clampU((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 
@@ -41,20 +44,21 @@ function room() {
   if (!gfx || (W && W.room)) return; gfx.reset(); W = createPlace(createRun(77, metaOf(save))); W.room = true; W.mode = 'stop'; W.props = []; W.base = 0; W.P = PLACES.home; gfx.use('home'); gfx.loadPlace(homePlace()).catch(() => {}); paintHouse(); gfx.gun.visible = false; gfx.fade = 1; gfx.white = 0; gfx.whiteHold = false; gfx.low = 0;
 }
 // ---------- Поход ----------
-const snap = () => { save.run = JSON.parse(JSON.stringify(run)); store(); };
+// Снимок — вход в место, привал, дверь, смерть босса. Посреди участка в снимок его начала кладётся только «карман»: метры и искры не считаются дважды
+const snap = () => { save.run = JSON.parse(JSON.stringify(run)); store(); }, snapFind = () => { keep(save, run); if (W.mode === 'stop' || run.after || !save.run) return snap(); Object.assign(save.run, pocket(run)); store(); };
 // start(зерно, место): место 0…3, пройденные открыты навсегда
 function start(seed, from = 0) { run = createRun(seed || ((Date.now() ^ (save.runs * 2654435761)) >>> 0), metaOf(save, +from || 0)); log('run', { seed: run.seed, house: save.house }); travel(placeOf(run), () => createPlace(run), true); }
-function resume() { run = save.run; log('resume', { at: run.at, n: run.n }); travel(placeOf(run), () => createPlace(run), false, run.atDoor); }
-// Игру закрыли у дверей: привал собирается заново, но без второй награды — поход после него возвращается к сохранённому
-function restStop() { const was = JSON.stringify(run); run.path = null; run.leg--; reachStop(W); Object.assign(run, JSON.parse(was)); W.ev.length = 0; W.card = null; W.stop.seen = true; W.safe = 1; gfx.doorsTo(run.leg - 1); rest(); }
+function resume() { run = save.run; log('resume', { at: run.at, n: run.n }); travel(placeOf(run), () => createPlace(run), false); }
 // Ядро строит место по его настоящим полу, ловушкам и стенам, поэтому сперва место загружается целиком. Обычно оно уже в памяти
 let trip = 0; const homePlace = () => (save.run ? placeOf(save.run) : PLACE_ORDER[clampU(save.from | 0, 0, Math.min(save.passed | 0, UI_CFG.PLACES - 1)) % 3]);
-function travel(id, make, title, doors) {
-  const k = ++trip, old = W && !W.room ? W.place : null, away = () => { for (const q of [...gfx.loaded]) if (q !== id && q !== 'home' && gfx.loaded.size > 2) gfx.use(id).then(() => gfx.drop(q)); }; const in_ = () => { enter(make(), title); if (doors) restStop(); away(); }; if (gfx.loaded.has(id)) return in_();
-  show('trip'); gfx.fade = 1; toast(L[id][0], '', 99, true); gfx.loadPlace(id).then(() => { if (k === trip) in_(); }, () => { if (k !== trip) return; el.toast.until = 0; if (old) finish(true); else home(); });
+function travel(id, make, title) {
+  const k = ++trip, old = W && !W.room ? W.place : null, away = () => { for (const q of [...gfx.loaded]) if (q !== id && q !== 'home' && gfx.loaded.size > 2) gfx.use(id).then(() => gfx.drop(q)); }; const in_ = () => { enter(make(), title); if (W.mode === 'stop') { W.safe = 1; rest(); } away(); }; if (gfx.loaded.has(id)) return in_();
+  // не загрузилось — решает игрок: повторить или домой. Сам поход не кончается и сохранённый не трогается
+  const card = (h, p, again) => { if (k !== trip || screen !== 'trip') return; el.ui.innerHTML = ''; el.toast.until = 0; add(`<div id="pausev" class="screen"><div class="grow"></div><div class="scroll"><h2>${h}</h2><p>${p}</p>${again ? `<button class="big" data-a="a">${L.again}</button>` : ''}<div class="two"><button class="flat" data-a="h">${L.quit}</button></div></div><div class="grow"></div></div>`, { a: () => travel(id, make, title), h: () => { trip++; if (old) { snap(); gfx.reset(); W = null; } home(); } }); };
+  show('trip'); gfx.fade = 1; toast(L[id][0], '', 99, true); after(15, () => card(L.slowWay, L.lostWayP, false)); gfx.loadPlace(id).then(() => { if (k === trip) in_(); }, () => card(L.lostWay, L.lostWayP, true));
 }
 function enter(w, title) {                    // место начинается из темноты или из белой мглы
-  gfx.use(w.place); gfx.year = w.lap; W = w; W.shapes = gfx.shapes; gfx.reset(); evq.length = 0; later = []; acc = 0; gfx.doorsTo(run.leg); gfx.fade = gfx.white > 0.5 ? 0 : 1; gfx.whiteHold = false; Object.assign(cam_, { w: 0, look: 0, dead: 0, lean: 0, y: 0, vy: 0, px: 0, vp: 0, r: 0, vr: 0, first: true, eye: null, ey: 0, ep: 0 }); gfx.gun.sign(false); snap(); show('play'); hudAll(); paintHouse();
+  gfx.use(w.place); gfx.year = w.lap; W = w; W.shapes = gfx.shapes; gfx.reset(); evq.length = 0; later = []; acc = 0; gfx.doorsTo(run.leg - (run.atDoor ? 1 : 0)); gfx.fade = gfx.white > 0.5 ? 0 : 1; gfx.whiteHold = false; Object.assign(cam_, { w: 0, look: 0, dead: 0, lean: 0, y: 0, vy: 0, px: 0, vp: 0, r: 0, vr: 0, first: true, eye: null, ey: 0, ep: 0 }); gfx.gun.sign(false); snap(); show('play'); hudAll(); paintHouse();
   toast(L[W.place][0], L.course[Math.min(6, W.lap - 1)], 2.4, true); if (run.picks > 0) after(1.6, openBook);
 }
 function openBook() { if (screen !== 'play' || !run.picks || W.done || W.sign) return; setHold(W, false); book(); }
@@ -65,7 +69,7 @@ function rest() {
   if (W.card) return found(rest); if (run.picks > 0) { show('stop'); return after(0.3, () => { if (screen === 'stop') book(); }); } doorsOn();
 }
 // Вещь сразу твоя: в сохранении она раньше, чем сыграет сцена
-function found(next) { const c = W.card; setHold(W, false); keep(save, run); store(); find(c, (on) => { closeFind(W, on); keep(save, run); snap(); paintHouse(); W.safe = Math.max(W.safe, 0.9); if (W.card) return found(next); next(); }); }
+function found(next) { const c = W.card; setHold(W, false); snapFind(); find(c, (on) => { closeFind(W, on); snapFind(); paintHouse(); W.safe = Math.max(W.safe, 0.9); if (W.card) return found(next); next(); }); }
 const back = () => { show('play'); hudAll(); };
 function doorsOn() { show('play'); hudAll(); const S = W.stop; if (!S || !S.doors) return; W.aim.yaw = S.doors.reduce((a, d) => a + d.yaw, 0) / S.doors.length; W.aim.pitch = 0.05; el.tags.innerHTML = S.doors.map((d) => `<div class="tag">${doorTag(d)}</div>`).join(''); el.tags.hidden = false; log('doors', { n: S.doors.length }); }
 function doorTags() {                       // таблички под знаками идут за дверьми, выбранная горит
@@ -87,7 +91,7 @@ function pause() {
 $('#pause').onclick = () => { SND.init(); SND.ui('tap'); pause(); };
 
 // ---------- Интерфейс боя ----------
-const HUD = {}; const put = (k, v, f) => { if (HUD[k] !== v) { HUD[k] = v; f(v); } }; let ghost = 1;
+const put = (k, v, f) => { if (HUD[k] !== v) { HUD[k] = v; f(v); } }; let ghost = 1;
 // Три направления взмаха: слово живёт в своём, пустое — только стрелка. В середине зверь дома и сколько ему осталось
 const WAYS = ['up', 'side', 'down'], wordAt = (d) => { const w = run.forms ? run.forms[d] : null; return w ? { id: w, r: has(run, w) || 1 } : null; };
 function hudAll() {
@@ -141,16 +145,16 @@ function feel(ev) {                         // отклик интерфейса
     else if (e.k === 'hurt') { buzz([40, 30, 70]); slow(0.3, 150); log('hurt', { hp: Math.round(e.hp) }); el.hp.classList.remove('hit'); void el.hp.offsetWidth; el.hp.classList.add('hit'); } else if (e.k === 'boom') { buzz(e.r > 3 ? 45 : 20); if (e.r > 3) slow(0.4, 70); }
     else if (e.k === 'sign') { el.word.hidden = true; log('sign', { kind: e.kind, why: e.why }); if (e.why === 'guard') buzz([15, 40, 15]); } else if (e.k === 'signed') { el.hint.hidden = true; if (e.full) { save.tips.sign2 = (save.tips.sign2 || 0) + 1; store(); buzz([20, 30, 60]); } log('signed', { full: e.full, why: e.why }); } else if (e.k === 'guard' && !e.again) slow(0.55, 260);
     else if (e.k === 'helmet') buzz(15);
-    else if (e.k === 'boss') { toast(L.boss[e.type], '', 2.2, true); log('boss', { type: e.type }); } else if (e.k === 'bossdown') log('bossdown', {}); else if (e.k === 'cheat') toast(L.cheat, '', 1.2); else if (e.k === 'revive') toast(L.revive, '', 1.6); else if (e.k === 'rage') buzz([20, 60, 20]);
+    else if (e.k === 'boss') { toast(L.boss[e.type], '', 2.2, true); log('boss', { type: e.type }); } else if (e.k === 'bossdown') { snap(); log('bossdown', {}); } else if (e.k === 'cheat') toast(L.cheat, '', 1.2); else if (e.k === 'revive') toast(L.revive, '', 1.6); else if (e.k === 'rage') buzz([20, 60, 20]);
     else if (e.k === 'webbed') { buzz([20, 30, 20]); cam_.vr += 0.5; cam_.vp -= 0.2; } else if (e.k === 'doorpick') { if (e.i >= 0) buzz(5); }
-    else if (e.k === 'halt') { cam_.vy -= 0.20; cam_.vp -= 0.16; } else if (e.k === 'go') { cam_.vy -= 0.10; cam_.vp -= 0.10; } else if (e.k === 'step') { cam_.vy -= 0.035 + 0.040 * e.v; } else if (e.k === 'door') { if (!W.deal) { run.atDoor = false; snap(); } } else if (e.k === 'dealt') { run.atDoor = false; snap(); } else if (e.k === 'stop') { run.atDoor = true; log('stop', { i: e.i, heal: Math.round(e.heal || 0), gifts: e.gifts }); setHold(W, false); if (e.i > 0 && nextId()) gfx.loadPlace(nextId()); rest(); }
+    else if (e.k === 'halt') { cam_.vy -= 0.20; cam_.vp -= 0.16; } else if (e.k === 'go') { cam_.vy -= 0.10; cam_.vp -= 0.10; } else if (e.k === 'step') { cam_.vy -= 0.035 + 0.040 * e.v; } else if (e.k === 'door') { if (!W.deal) snap(); } else if (e.k === 'dealt') snap(); else if (e.k === 'stop') { log('stop', { i: e.i, heal: Math.round(e.heal || 0), gifts: e.gifts }); setHold(W, false); if (e.i > 0 && nextId()) gfx.loadPlace(nextId()).catch(() => {}); rest(); }
     else if (e.k === 'learned') { save.tips['l_' + e.kind] = 1; store(); el.hand.hidden = true; el.trail.style.opacity = 0; } else if (e.k === 'junkback') { buzz([10, 20, 40]); slow(0.12, 90); } else if (e.k === 'duel') { buzz([20, 40, 20]); log('duel', {}); } else if (e.k === 'duelend') { buzz(e.win ? [30, 40, 90] : [60, 40, 60]); slow(0.2, e.win ? 420 : 160); log('duelend', { win: e.win }); } else if (e.k === 'find') log('found', { id: e.id, from: e.src }); else if (e.k === 'dealt') log('dealt', { kind: e.kind, yes: e.yes });
     else if (e.k === 'ten') { if (el.dist.animate) el.dist.animate([{ transform: 'scale(1.18)', color: '#ffd98c' }, { transform: 'scale(1)' }], { duration: 320 }); } else if (e.k === 'lose') log('lose', {});
   }
 }
 // ---------- Ввод ----------
 // Палец уходит в ядро сырьём: жест, прилипание и бросок считает оно. Время — настоящее, даже когда мир замер
-let pid = null; const touch = (type, e) => { const b = el.stage.getBoundingClientRect(), w = b.width; for (const q of type === 'move' && e.getCoalescedEvents && e.getCoalescedEvents().length ? e.getCoalescedEvents() : [e]) pointer(W, type, (q.clientX - b.left) / w, (q.clientY - b.top) / w, (q.timeStamp || performance.now()) / 1000); };
+let pid = null, pidAt = 0; const touch = (type, e) => { const b = el.stage.getBoundingClientRect(), w = b.width; for (const q of type === 'move' && e.getCoalescedEvents && e.getCoalescedEvents().length ? e.getCoalescedEvents() : [e]) pointer(W, type, (q.clientX - b.left) / w, (q.clientY - b.top) / w, (q.timeStamp || performance.now()) / 1000); };
 // Привал: короткое касание по половине с дверью (створка, знак, подпись) открывает её; взмах — ту, на которую наведён, а от середины ту, в чью сторону махнули
 let tapAt = null;
 function doorUp(e) {
@@ -160,10 +164,14 @@ function doorUp(e) {
   if (i >= 0) openDoor(W, i);
 }
 const letPid = () => { if (pid === null) return; pid = null; if (W && !W.room) pointer(W, 'cancel', 0, 0, performance.now() / 1000); };
-el.stage.addEventListener('pointerdown', (e) => { SND.init(); if (screen !== 'play' || e.target.closest('button') || pid !== null) return; pid = e.pointerId; try { el.stage.setPointerCapture(pid); } catch (x) { /* синтетический палец */ } if (!W.done) { tapAt = { x: e.clientX, y: e.clientY, t: (e.timeStamp || performance.now()) / 1000, d: 0 }; touch('down', e); } });
-el.stage.addEventListener('pointermove', (e) => { if (e.pointerId === pid && screen === 'play' && !W.done) { if (tapAt) { tapAt.d = Math.max(tapAt.d, Math.hypot(e.clientX - tapAt.x, e.clientY - tapAt.y)); } touch('move', e); } });
+// палец, который молчит дольше 0,4 с, система могла потерять (звонок, шторка): новый его сменяет
+el.stage.addEventListener('pointerdown', (e) => { wary = false; SND.init(); if (screen !== 'play' || e.target.closest('button')) return; if (pid !== null) { if (pid !== e.pointerId && performance.now() - pidAt < 400) return; letPid(); } pid = e.pointerId; pidAt = performance.now(); try { el.stage.setPointerCapture(pid); } catch (x) { /* синтетический палец */ } if (!W.done) { tapAt = { x: e.clientX, y: e.clientY, t: (e.timeStamp || performance.now()) / 1000, d: 0 }; touch('down', e); } });
+el.stage.addEventListener('pointermove', (e) => { if (e.pointerId === pid) pidAt = performance.now(); if (e.pointerId === pid && screen === 'play' && !W.done) { if (tapAt) { tapAt.d = Math.max(tapAt.d, Math.hypot(e.clientX - tapAt.x, e.clientY - tapAt.y)); } touch('move', e); } });
 el.stage.addEventListener('pointerup', (e) => { if (e.pointerId !== pid) return; pid = null; if (W && screen === 'play' && !W.done) { if (W.mode === 'stop') doorUp(e); else touch('up', e); } }); el.stage.addEventListener('pointercancel', (e) => { if (e.pointerId === pid) letPid(); }); addEventListener('contextmenu', (e) => e.preventDefault());
-addEventListener('keydown', (e) => { if (e.key === 'Escape') pause(); if (e.key === ' ' && screen === 'play') setHold(W, true); }); addEventListener('keyup', (e) => { if (e.key === ' ' && screen === 'play') setHold(W, false); }); document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+addEventListener('keydown', (e) => { if (e.key === 'Escape') pause(); if (e.key === ' ' && screen === 'play') setHold(W, true); }); addEventListener('keyup', (e) => { if (e.key === ' ' && screen === 'play') setHold(W, false); });
+// Игры не видно — она стоит на любом экране: ни шагов, ни отложенных сцен. Вернулись — бой ждёт касания (wary)
+let gone = false, wary = false; const leave = () => { gone = wary = true; letPid(); if (W && !W.room) setHold(W, false); pause(); }, come = () => { if (document.hidden) return; gone = false; last = performance.now(); acc = 0; };
+document.addEventListener('visibilitychange', () => (document.hidden ? leave() : come())); addEventListener('pagehide', leave); addEventListener('pageshow', come);
 
 // ---------- Походка ----------
 // Голова: ниже всего в миг касания, выше всего над опорной ногой; тело уходит на эту ногу. Тронулись, замедлились, встали — толчок пружины
@@ -198,7 +206,7 @@ function roomCam() { const v = gfx.view, K = PLACES.home.mark.cam, [x, s, y] = K
 
 // ---------- Цикл ----------
 function advance(dt) {                      // dt — игровые секунды
-  clock += dt; if (later.length) { const go = later.filter((q) => clock >= q.t); if (go.length) { later = later.filter((q) => clock < q.t); for (const q of go) q.f(); } } if (!W || !gfx) return;
+  clock += dt; if (later.length) { const go = later.filter((q) => clock >= q.t); if (go.length) { later = later.filter((q) => clock < q.t); for (const q of go) q.f(); } } if (wary && screen === 'play') { wary = false; pause(); } if (!W || !gfx) return;
   if (W.room) return roomCam(); if (!onStage()) return;
   if (screen === 'play') {
     acc += dt; let n = 0; while (acc >= CFG.DT && n++ < 12) { acc -= CFG.DT; if (auto) auto(W); step(W); if (W.ev.length) { evq.push(...W.ev); W.ev.length = 0; } if (W.mode === 'stop' && !W.sign) break; } if (n >= 12) acc = 0; walkCam(dt, clampU(acc / CFG.DT, 0, 1));
@@ -212,8 +220,8 @@ function draw(dt) {
   if (!gfx || !W) return; const ev = evq.splice(0); if (ev.length && screen === 'play') feel(ev); SND.ev(ev, W); SND.frame(W, dt, screen); if (W.done !== 'lose' && screen !== 'trip' && onStage()) gfx.fade = Math.max(0, gfx.fade - dt * 1.6); gfx.frame(W, SLOW[screen] !== undefined ? dt * SLOW[screen] : W.sign ? dt * 0.12 : dt, ev); gfx.dim = (gfx.dim || 0) + ((DIM[screen] || 0) - (gfx.dim || 0)) * Math.min(1, dt * 7); if (!W.room) doorTags(); if (screen === 'play' && !W.room) { hud(dt); crosshair(dt); }
   if (!el.toast.hidden && clock > el.toast.until) el.toast.hidden = true; if (!el.hint.hidden && clock > el.hint.until) el.hint.hidden = true; if (!el.dev.hidden) { const s = gfx.stats; el.dev.textContent = `${(1000 / (s.ms || 16)).toFixed(0)} к/с  cpu ${s.cpu.toFixed(1)} мс\n${s.calls} вызовов  ${(s.tris / 1000).toFixed(0)}k\nмасштаб ${s.dpr.toFixed(2)}`; }
 }
-function loop(now) { if (frozen || !gfx) return; const real = Math.min(0.1, (now - last) / 1000); if (real <= 0.001) return; last = now; if (now > until) scale = 1; gfx.adapt(real * 1000); const dt = real * scale; if (screen !== 'pause') advance(dt); draw(dt); }
-const raf = (t) => { loop(t); requestAnimationFrame(raf); };
+function loop(now) { if (frozen || !gfx) return; if (gone || gfx.lost) { if (gone) { if (gfx.lost) gfx.lost = now; } else if (now - gfx.lost > 5000) FAULT.show('lost'); last = now; return; } const real = Math.min(0.1, (now - last) / 1000); if (real <= 0.001) return; last = now; if (now > until) scale = 1; gfx.adapt(real * 1000); const dt = real * scale; if (screen !== 'pause') advance(dt); draw(dt); }
+const raf = (t) => { requestAnimationFrame(raf); loop(t); };   // следующий кадр заказан раньше шага: ошибка в шаге не гасит отрисовку
 
 // ---------- Запуск и хук ----------
 window.HOLLOW_SPIRE = {
@@ -225,7 +233,6 @@ window.HOLLOW_SPIRE = {
 };
 (async () => {
   $('#load p').textContent = L.load; if (location.hash.includes('dev')) el.dev.hidden = false; if (location.hash.includes('unlock')) save.all = true; if (save.run && (save.run.over || !save.run.pool || !save.run.M)) save.run = null;
-  try { await Promise.all([document.fonts.load('600 20px Alegreya', 'Aя'), document.fonts.load('40px Kurale', 'Aя')]); gfx = createGfx($('#view'), window.THREE); if (location.hash.includes('loc=')) gfx.alias = { castle: location.hash.split('loc=')[1] }; gfx.onFall = () => { buzz([50, 20, 30]); scale = 0.12; until = performance.now() + 90; }; gfx.onLoad = () => { gfx.gun = createGun(gfx); }; gfx.onFlash = (d) => SND.ui('thunder', d); gfx.onClank = (v) => SND.clank(v); gfx.onWisp = () => SND.ui('wisp'); await Promise.all([gfx.load(LOAD.step, 'castle', ['home']), typeof homeLoad === 'function' ? homeLoad() : null]); } catch (e) { console.error(e); $('#load p').textContent = L.fail; return; }
-  if (lang !== 'ru') el.free.textContent = 'No reload';
-  gfx.verbose = location.hash.includes('dev'); SND.muted = save.mute; soundSet(); paintHouse(); home(); gfx.fade = 0; gfx.loadPlace(homePlace()).catch(() => {}); $('#load').classList.add('gone'); setTimeout(() => { $('#load').hidden = true; }, 480); last = performance.now(); requestAnimationFrame(raf); setInterval(() => { if (performance.now() - last > 200) loop(performance.now()); }, 250); log('ready', {});
-})();
+  try { await Promise.all([document.fonts.load('600 20px Alegreya', 'Aя'), document.fonts.load('40px Kurale', 'Aя')]).catch(() => {}); gfx = createGfx($('#view'), window.THREE); if (location.hash.includes('loc=')) gfx.alias = { castle: location.hash.split('loc=')[1] }; gfx.onFall = () => { buzz([50, 20, 30]); scale = 0.12; until = performance.now() + 90; }; gfx.onLoad = () => { gfx.gun = createGun(gfx); }; gfx.onFlash = (d) => SND.ui('thunder', d); gfx.onClank = (v) => SND.clank(v); gfx.onWisp = () => SND.ui('wisp'); gfx.onLost = () => { letPid(); pause(); }; gfx.onBack = (e) => { if (e) return FAULT.show('lost'); FAULT.hide(); last = performance.now(); acc = 0; }; await Promise.all([gfx.load(LOAD.step, 'castle', ['home']), typeof homeLoad === 'function' ? homeLoad() : null]); } catch (e) { console.error(e); $('#load p').textContent = ''; return FAULT.show('load'); }
+  gfx.verbose = location.hash.includes('dev'); SND.muted = save.mute; soundSet(); paintHouse(); home(); gfx.fade = 0; gfx.loadPlace(homePlace()).catch(() => {}); $('#load').classList.add('gone'); setTimeout(() => { $('#load').hidden = true; }, 480); last = performance.now(); requestAnimationFrame(raf); setInterval(() => { if (performance.now() - last > 200) loop(performance.now()); }, 250); FAULT.ready = true; log('ready', {});
+})().catch((e) => { console.error(e); FAULT.show('load'); });
