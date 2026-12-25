@@ -72,11 +72,13 @@ const CFG = {
   DUEL: [3.6, 2.2, 0.075, 14, 5, 0.66, 0.33, 9],   // поединок лучей: время, сколько надо продержать, допуск (рад), урон за проигрыш (не убивает), сколько босс открыт, пороги здоровья, пауза до повтора после проигрыша
   RUSH: [0.45, 1.35],    // бросок босса издалека: прибавка к замаху, с; множитель удара
   BOOK_T: 14, BOOK_FAR: 8,   // книга открывается в затишье: не чаще раза в столько секунд и когда враг не ближе стольких метров
-  BOSS_SPARK: 0.15, BOSS_BODY: 2.6, BOSS_OPEN: 2.2, BOSS_LAMP: 1.3, BOSS_DUEL: 0.15, BOSS_HP: [0.6, 1.15], BOSS_CONE: 0.80, BOSS_PROP: [2, 9],   // босс: доля урона искр (искры — добивание); множитель урона брошенным; множитель, пока открыт; люстре; доля здоровья за выигранный поединок; рост здоровья по местам (1 + a·n)·bⁿ; конус доводки брошенного в босса, рад; сколько предметов держать в зале и пауза до нового, с
+  BOSS_SPARK: 0.15, BOSS_BODY: 2.6, BOSS_OPEN: 2.2, BOSS_LAMP: 1.3, BOSS_DUEL: 0.15, BOSS_HP: [0.6, 1.15], BOSS_DMG: [1.1, 1.5, 1.9], BOSS_CONE: 0.80, BOSS_PROP: [2, 9],   // босс: доля урона искр (искры — добивание); множитель урона брошенным; множитель, пока открыт; люстре; доля здоровья за выигранный поединок; рост здоровья по местам (1 + a·n)·bⁿ; конус доводки брошенного в босса, рад; сколько предметов держать в зале и пауза до нового, с
   ELITE: [2.2, 3, 0.07], // элита: здоровье, опыт, шанс в группе начиная со второго места
-  // рост трудности: d — пройдено мест (дробью)
-  FOE_HP: 1.5, FOE_V: 1.0, LEG: [1, 1.35, 2.5],   // здоровье и скорость мелочи (боссов не касается); место идёт в гору: здоровье встреч на первом, втором и третьем участке
-  HP_D: 1.1, HP_E: 1.7, V_D: 0.05, DMG: 1.15, DMG_D: 0.5,
+  // Трудность. Здоровье и скорость мелочи (боссов не касается); место идёт в гору: здоровье встреч на первом, втором и третьем участке
+  FOE_HP: 1.5, FOE_V: 1.0, LEG: [1, 1.35, 2.5],
+  PLACE_HP: [1, 6, 16], PLACE_DMG: [1, 2.4, 4], LAP: [9, 2.6], IN: [0.5, 0.3],   // замок, библиотека, лес: здоровье и удар; следующий курс умножает их ещё раз; рост внутри места к боссу (доли)
+  V_D: 0.05, DMG: 1.3,   // скорость за место; общий множитель удара
+  SPARK: [0.55, 0.2],    // искр за вес убитого и прибавка за каждое пройденное место
   GROUP: [15, 6, 10.5],  // вес первой встречи, прибавка за место, шаг между встречами в метрах
   GROUP_IN: 0.85,        // встреча в конце места тяжелее, чем в начале, на столько (доля прибавки места)
   STOP_HEAL: 22, STOP_POINT: 1, BOSS_POINT: 3, BOSS_HEAL: 25, BOSS_PRE: 30,   // лечение: привал, после босса и вдох у дверей его зала
@@ -307,8 +309,9 @@ function createRun(seed, meta) {
 }
 const has = (run, id) => run.cards[id] || 0, placeOf = (run) => PLACE_ORDER[run.n % 3], lapOf = (run) => Math.floor(run.n / 3) + 1;
 const partsOf = (run) => ({ core: has(run, 'core'), runes: has(run, 'runes'), eye: has(run, 'eye'), lvl: gearOf(run.meta, 'wand'), wand: wornOf(run.meta, 'wand') });
-const depth = (run, s) => run.n + s / 112;       // сколько мест пройдено, дробью
-const hardOf = (d) => ({ hp: (1 + CFG.HP_D * d) * Math.pow(CFG.HP_E, d), v: 1 + CFG.V_D * Math.min(d, 9), dmg: 1 + CFG.DMG_D * d, n: CFG.GROUP[0] + CFG.GROUP[1] * Math.min(d, 6) });
+const depth = (run, s) => run.n + Math.min(0.99, s / 112);       // сколько мест пройдено, дробью
+// Трудность: у каждого места первого курса свой множитель здоровья и удара, курс умножает ещё раз; внутри места растёт к боссу
+const hardOf = (d) => { const n = Math.floor(d + 1e-9), u = d - n, lap = Math.floor(n / 3), k = n % 3; return { hp: CFG.PLACE_HP[k] * Math.pow(CFG.LAP[0], lap) * (1 + CFG.IN[0] * u), v: 1 + CFG.V_D * Math.min(d, 9), dmg: CFG.PLACE_DMG[k] * Math.pow(CFG.LAP[1], lap) * (1 + CFG.IN[1] * u), n: CFG.GROUP[0] + CFG.GROUP[1] * Math.min(d, 6) }; };
 function gunStats(run) {
   const n = (k) => has(run, k), s = FX.eye[n('eye')], M = run.M, f = 1;
   return { ...WAND, dmg: WAND.dmg * FX.core[n('core')] * M.dmg * M.spark, mag: Math.round(WAND.mag * FX.runes[n('runes')]), rpm: WAND.rpm * M.rpm * (1 + FX.haste * n('haste')), spread: WAND.spread * M.spread, fast: WAND.fast * f, slow: WAND.slow * f, headMul: CFG.HEAD_MUL * (1 + (s - 1) * 0.55) * M.head, assist: s * M.focus, pierce: n('pierce') > 0, through: n('pierce') ? 3 : 1 };
@@ -422,7 +425,7 @@ function aimDir(yaw, pitch) { const c = Math.cos(pitch); return [Math.sin(yaw) *
 const eye = (W) => [W.px, CFG.EYE + W.fy, W.base];
 function angles(W, x, y, s) { const dx = x - W.px, dy = y - CFG.EYE - W.fy, ds = Math.max(0.05, s - W.base); return [Math.atan2(dx, ds), Math.atan2(dy, Math.hypot(dx, ds)), Math.hypot(dx, dy, ds)]; }
 const hittable = (z) => z.state !== 'dead' && z.state !== 'hidden', alive = (W) => W.z.filter(hittable), propR = (p) => PROPS[p.kind].r, standing = (z) => hittable(z) && z.state !== 'fly' && z.state !== 'hang' && z.state !== 'stuck' && z.state !== 'window';
-const midOf = (b) => (b.d ? [b.x, b.fy + b.y + b.d.h * (b.state === 'down' ? 0.15 : 0.5), b.s] : [b.x, b.y + PROPS[b.kind].h * 0.5, b.s]);   // середина тела или предмета
+const midOf = (b) => (b.d ? [b.x, b.fy + b.y + b.d.h * (b.state === 'down' ? 0.15 : 0.5), b.s] : b.back !== undefined || !PROPS[b.kind] ? [b.x, b.y, b.s] : [b.x, b.y + PROPS[b.kind].h * 0.5, b.s]);   // середина тела или предмета; у летящего снаряда (junk: проклятие босса, свеча, паутина) — он сам
 
 function trace(W, o, d, skip) {
   let best = null;
@@ -469,7 +472,7 @@ function kill(W, z, part, info) {
   const sk = STYLE_OF[how] || null, S = W.style; if (sk) { if (sk !== 'guard') run.flung++; if (S.t <= 0) S.x = 1; else if (S.k !== sk) S.x = Math.min(CFG.STYLE_MAX, S.x + 1); S.k = sk; S.t = CFG.STYLE_T; if (S.x > run.best.n || !run.best.k) run.best = { k: sk, n: S.x }; emit(W, 'style', { name: sk, x: S.x, n: S.x }); W.flicks = Math.min(W.flickMax, W.flicks + CFG.FLICK_KILL); if (run.M.leech) { const h = healRun(run, run.M.leech); if (h > 0.5) emit(W, 'heal', { n: h }); } }
   const sm = sk && S.t > 0 ? 1 + CFG.STYLE_K * (S.x - 1) : 1, ex = (z.elite ? CFG.ELITE[1] : 1) * sm * (how === 'void' ? run.M.voidK : 1);
   emit(W, 'kill', { id: z.id, type: z.type, part, head, x: z.x, y: z.y + z.fy + (z.low ? 0.4 : d.h * 0.6), s: z.s, xp: d.xp, p: info.p, d: info.d, blast: info.blast, burn: info.burn, word: info.word, how, vx: v[0], vy: v[1], vs: v[2], nx: n[0], ns: n[1], style: sk, elite: z.elite });
-  earn(W, (0.55 * d.xp + (head ? 0.4 : 0)) * ex * (how === 'void' ? 2 : 1)); run.xp += d.xp * ex; if (W.mode !== 'boss' || !d.boss) while (run.xp >= xpNeed(run)) { run.xp -= xpNeed(run); run.lvl++; run.picks++; emit(W, 'level', { lvl: run.lvl }); }
+  earn(W, (CFG.SPARK[0] * d.xp + (head ? 0.4 : 0)) * (1 + CFG.SPARK[1] * Math.min(run.n, 6)) * ex * (how === 'void' ? 2 : 1)); run.xp += d.xp * ex; if (W.mode !== 'boss' || !d.boss) while (run.xp >= xpNeed(run)) { run.xp -= xpNeed(run); run.lvl++; run.picks++; emit(W, 'level', { lvl: run.lvl }); }
   if (!W.beast) run.guard = Math.min(1, run.guard + d.xp / CFG.GUARD * run.M.guard * (1 + FX.calling * has(run, 'calling')));
   const bm = has(run, 'burst'), K = powOf(run) * (d.h / 1.8); if (d.aflame) W.fuses.push({ t: 0.10, x: z.x, y: z.fy + z.y + 0.8, s: z.s, r: FX.burnerR, dmg: FX.burnerDmg * powOf(run), src: 'burner' }); if (head && bm && !info.blast) W.fuses.push({ t: 0.04, x: z.x, y: z.fy + (z.low ? 0.4 : d.h * 0.9), s: z.s, r: FX.burst[bm][0], dmg: FX.burst[bm][1] * K, src: 'head' });
   if (z.burn > 0 && has(run, 'ignis') > 2) for (const o of alive(W)) if (Math.hypot(o.x - z.x, o.s - z.s) < 2.4) ignite(W, o, 0.8);
@@ -830,7 +833,7 @@ function stepFoe(W, z, dt) {
 function stepBoss(W, z, dt, dist) {     // true — стоит на месте и занят
   const d = z.d, hp = z.hp / z.hp0; if (z.state === 'entry') { if (z.st > 2.4) { z.state = 'walk'; z.st = 0; z.tick = 0; } return true; }
   if (z.state === 'duel') return true; if (z.state === 'open') { if (z.open <= 0) { z.state = 'walk'; z.st = 0; } return true; }
-  if (z.state === 'wind') { if (z.st > 1.35) { z.state = 'throw'; z.st = 0; const H = hardOf(depth(W.run, W.base)); shoot(W, z, z.type, 1.9, 11 * H.dmg, 60 * H.hp); } return true; }
+  if (z.state === 'wind') { if (z.st > 1.35) { z.state = 'throw'; z.st = 0; const H = hardOf(depth(W.run, W.base)); shoot(W, z, z.type, 1.9, 0.69 * z.dmg, 60 * H.hp); } return true; }
   if (z.state === 'throw') { if (z.st > 0.8) { z.state = 'walk'; z.st = 0; } return true; } if (z.state === 'call') { if (z.st > 1.5) { z.state = 'walk'; z.st = 0; } return true; }
   if (z.duelT > 0) z.duelT -= dt; if (z.duels < 2 && hp < CFG.DUEL[5 + z.duels] && !(z.duelT > 0) && !W.sign && !W.beast) { startDuel(W, z); return true; }
   z.tick = (z.tick || 0) + dt; if ((hp < 0.80 && z.calls < 1) || (hp < 0.50 && z.calls < 2) || (hp < 0.22 && z.calls < 3)) { z.calls++; z.state = 'call'; z.st = 0; const [type, n] = d.call; bossGroup(W, type, n + (z.calls > 1 ? 1 : 0), 0.8, 0.7); emit(W, 'call', { id: z.id }); return true; }
@@ -840,7 +843,7 @@ function stepBoss(W, z, dt, dist) {     // true — стоит на месте �
 function bossGroup(W, type, n, at, gap) {
   const P = W.P, s0 = W.base, near = P.spawns.filter((q) => q.s > s0 + 6 && q.s < s0 + 20 && (q.y < 1 || FOES[type].weave || FOES[type].fly)), H = hardOf(depth(W.run, s0)); for (let i = 0; i < n; i++) { const sp = near.length ? near[(i * 2 + W.nid) % near.length] : { s: s0 + 13, x: pathX(P, s0) + (i % 2 ? -3 : 3), y: 0, kind: 'side' }; W.q.push({ t: W.t + at + i * gap, type, sp, g: { id: -1, hp: H.hp, v: H.v, dmg: H.dmg } }); } W.q.sort((a, b) => a.t - b.t);
 }
-function startBoss(W) { const P = W.P, n = W.run.n, H = hardOf(depth(W.run, P.boss)), type = BOSS_OF[P.id] || 'boss', s = Math.min(P.boss + 15, P.exit + 1); legReward(W); W.mode = 'boss'; W.bossT = 0; W.propT = 1.5; { const h = healRun(W.run, CFG.BOSS_PRE); if (h > 0.5) emit(W, 'heal', { n: h }); } spawn(W, type, { s, x: pathX(P, s), y: 0, kind: 'far' }, { id: -1, hp: (1 + CFG.BOSS_HP[0] * n) * Math.pow(CFG.BOSS_HP[1], n), v: 1, dmg: H.dmg }); emit(W, 'boss', { type }); bossGroup(W, FOES[type].call[0], 2, 4, 1.2); }
+function startBoss(W) { const P = W.P, n = W.run.n, H = hardOf(depth(W.run, P.boss)), type = BOSS_OF[P.id] || 'boss', s = Math.min(P.boss + 15, P.exit + 1); legReward(W); W.mode = 'boss'; W.bossT = 0; W.propT = 1.5; { const h = healRun(W.run, CFG.BOSS_PRE); if (h > 0.5) emit(W, 'heal', { n: h }); } spawn(W, type, { s, x: pathX(P, s), y: 0, kind: 'far' }, { id: -1, hp: (1 + CFG.BOSS_HP[0] * n) * Math.pow(CFG.BOSS_HP[1], n), v: 1, dmg: CFG.BOSS_DMG[n % 3] * Math.pow(CFG.LAP[1], Math.floor(n / 3)) }); emit(W, 'boss', { type }); bossGroup(W, FOES[type].call[0], 2, 4, 1.2); }
 function bossDown(W, z) { const run = W.run; run.points += CFG.BOSS_POINT; run.places++; run.picks++; run.rareNext = 'boss'; earn(W, 25 + 10 * run.n); healRun(run, CFG.BOSS_HEAL); W.open = true; W.mode = 'walk'; emit(W, 'bossdown', { id: z.id, type: z.type }); findItem(W, 'boss', z); }
 // Поединок лучей: узел дрожит между героем и боссом, палец держит на нём прицел. k: −1 — узел у героя, 1 — у босса
 function duelNode(W, z) { const D = W.duel, c = midOf(z), a = [W.px + 0.15, W.fy + CFG.EYE - 0.25, W.base + 0.9], u = 0.5 + 0.3 * D.k, w = 0.5 + 0.5 * Math.min(1, D.t / 1.5); D.x = a[0] + (c[0] - a[0]) * u + (Math.sin(D.t * 2.9 + 1) * 0.40 + Math.sin(D.t * 7.1) * 0.05) * w; D.y = a[1] + (c[1] + 0.3 - a[1]) * u + (Math.sin(D.t * 3.7) * 0.24 + Math.sin(D.t * 8.3 + 2) * 0.04) * w; D.s = a[2] + (c[2] - a[2]) * u; const g = angles(W, D.x, D.y, D.s); D.yaw = g[0]; D.pitch = g[1]; }
