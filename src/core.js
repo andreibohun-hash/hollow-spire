@@ -40,11 +40,13 @@ const CFG = {
   RAGE_AT: 14, RAGE_T: 10, RAGE_V: 0.8, RAGE_HURT: 2.2, // напор: через столько секунд после выхода последнего врага группы остальные звереют — быстрее и открытее
   RELEASE_RELOAD: 0.16,  // через сколько после отпускания пальца начинается зарядка, с
   HURT_SAFE: 1.0,        // неуязвимость после удара, с
+  STEP: { strike: 2.2, wave: [1.8, 2], mend: 5, safe: 2, heal: 8, keep: 0.25 },   // ступени вещей: брошенное тело сбивает ещё одного не дальше стольких метров; взмах вверх и вниз задевает соседей (радиус, сколько); отражение лечит; неуязвимость после удара длиннее во столько раз; страж лечит; доля монет, что теряется при гибели
   HIT_CAP: [0.35, 0.45, 0.50],   // потолок одного удара в долях полного здоровья героя: обычный враг, элита, босс
   PAIR: [0.5, 0.7, 0.5], // второй у ограды замахивается через столько секунд после первого (от и до); шанс пары — число на (темп − 1)
   POT_HP: 150, POT_R: 3.5, POT_DMG: 210,
   CORPSE_T: 7,           // сколько тело лежит, с
   ALIVE_MAX: 13,         // живых чудовищ одновременно
+  GAP_T: 2.0, CHASE: [6, 8, 3], SIDE: [1.7, 2.2, 0.6],   // пусто на дороге дольше стольких секунд — следующая встреча участка выходит сразу; погоня за дверью: от и до, м за порогом, и сколько в ней (ещё один — через раз); свита босса: держится от середины не ближе, бьёт не дальше, стоит на столько дальше ограды
   WARN: 1.0,             // за сколько секунд предупреждает близкое появление
   // ---- взмах ----
   FLICKS: 3,             // взмахов с настоящей палочкой; с веткой — ITEMS.wand_stick
@@ -76,11 +78,11 @@ const CFG = {
   DUEL: [3.6, 2.2, 0.075, 14, 5, 0.66, 0.33, 9],   // поединок лучей: время, сколько надо продержать, допуск (рад), урон за проигрыш (не убивает), сколько босс открыт, пороги здоровья, пауза до повтора после проигрыша
   RUSH: [0.45, 1.35],    // бросок босса издалека: прибавка к замаху, с; множитель удара
   BOOK_T: 14, BOOK_FAR: 8,   // книга открывается в затишье: не чаще раза в столько секунд и когда враг не ближе стольких метров
-  BOSS_SPARK: 0.15, BOSS_BODY: 2.6, BOSS_OPEN: 2.2, BOSS_LAMP: 1.3, BOSS_DUEL: 0.15, BOSS_K: [[1.9, 4.5, 5.3], [8, 14, 15]], BOSS_DMG: 0.95, BOSS_CONE: 0.80, BOSS_PROP: [2, 9],   // босс: доля урона искр (искры — добивание); множитель урона брошенным; множитель, пока открыт; люстре; доля здоровья за выигранный поединок; здоровье босса по местам и курсам (своя ручка: бой 40–70 с) и его удар в долях удара места; конус доводки брошенного в босса, рад; сколько предметов держать в зале и пауза до нового, с
+  BOSS_SPARK: 0.15, BOSS_BODY: 2.6, BOSS_OPEN: 2.2, BOSS_LAMP: 1.3, BOSS_DUEL: 0.15, BOSS_K: [[1.9, 3.5, 4.0], [8, 14, 15]], BOSS_DMG: 0.95, BOSS_CONE: 0.80, BOSS_PROP: [2, 9],   // босс: доля урона искр (искры — добивание); множитель урона брошенным; множитель, пока открыт; люстре; доля здоровья за выигранный поединок; здоровье босса по местам и курсам (своя ручка: бой 40–70 с) и его удар в долях удара места; конус доводки брошенного в босса, рад; сколько предметов держать в зале и пауза до нового, с
   ELITE: [2.2, 3, 0.07], // элита: здоровье, опыт, шанс в группе начиная со второго места
   // Трудность. Здоровье и скорость мелочи (боссов не касается); место идёт в гору: здоровье встреч на первом, втором и третьем участке
   FOE_HP: 1.0, FOE_V: 1.0, LEG: [1, 1, 1],
-  K0: 1, K_IN: 0.5, K: [[19, 32, 26], [40, 60, 52]], K_P: 1.5, K_LAP: 1.5, K_DMG: 0.3, V_K: 0.15, T_K: 0.5, T_MAX: 5, V_MAX: 1.6,   // одна ручка на место и курс: трудность у босса этого места (у входа — доля K_IN от неё; у порога первого замка K0), между ними растёт как доля пути в степени K_P: после босса передышка, к следующему — круче. K — множитель здоровья врагов; удар растёт как K в степени K_DMG, шаг — в степени V_K, темп ударов (пауза до замаха и смена у ограды) — в степени T_K; курсы дальше таблицы — ещё ×K_LAP каждый
+  K0: 1, K_IN: 0.5, K: [[19, 48, 82], [100, 130, 170]], K_P: 1.5, K_LAP: 1.5, K_DMG: 0.3, V_K: 0.15, T_K: 0.5, T_MAX: 5, V_MAX: 1.6,   // одна ручка на место и курс: трудность у босса этого места (у входа — доля K_IN от неё; у порога первого замка K0), между ними растёт как доля пути в степени K_P: после босса передышка, к следующему — круче. K — множитель здоровья врагов; удар растёт как K в степени K_DMG, шаг — в степени V_K, темп ударов (пауза до замаха и смена у ограды) — в степени T_K; курсы дальше таблицы — ещё ×K_LAP каждый
   DMG: 1.15,             // общий множитель удара
   SPARK: 0.32, PAY: [1, 1.25, 1.45], PAY_LAP: 1.6,   // искр за вес убитого в замке; место платит во столько раз больше замка; следующий курс — ещё во столько
   PAY_BOSS: 10, PAY_COINS: 13, PAY_GIFT: 4, PAY_KEY: 3.5, PAY_CHEST: 0.35,   // искры (в замке): за босса, за дверь с монетами, подарок привала, ключ, доля от числа в сундуке
@@ -90,10 +92,11 @@ const CFG = {
   PRICE: [9, 5, 0.85],   // цена уровня места на герое: a + b·l + c·l², искр
   XP: [3, 5],        // опыт до первого уровня и прибавка за каждый следующий
   PICK: 3,               // страниц на выбор с книгой; без книги — на одну меньше
-  SKIP_PAGES: 2,         // страниц за каждое пропущенное место
+  SKIP_PAGES: [3, 1],    // старт не из замка: сильных страниц на пороге за первое пропущенное место и за каждое следующее (выбор подряд; пока есть пустое направление, в каждой книге есть слово). Сильная страница берётся вдвойне: слово сразу рангом 2, карта — из редких и в двух экземплярах. Подобрано так, чтобы шанс пройти место был как у дошедшего ногами
+  SKIP_GIFT: [8, 0.7],    // старт не из замка не беднее замка за минуту: на первом привале сова приносит столько искр (× плата места) и с таким шансом за каждое пропущенное место — вещь
   LOSE_K: 0.5,           // смерть отбирает эту долю искр, не отправленных совой с привала
   RARITY: [0.62, 0.30, 0.08],  // шансы обычной, редкой и особой страницы; с местами сдвигаются к редким
-  DROP: { chest: [0.10, [70, 24, 5, 1]], door: [1, [45, 40, 12, 3]], key: [0.30, [30, 46, 19, 5]], elite: [1, [18, 50, 25, 7]], boss: [1, [28, 44, 22, 6]], deal: [1, [0, 60, 32, 8]] },   // находка: шанс и веса редкостей
+  DROP: { chest: [0.10, [70, 24, 5, 1]], door: [1, [45, 40, 12, 3]], key: [0.30, [30, 46, 19, 5]], elite: [1, [18, 50, 25, 7]], boss: [1, [28, 44, 22, 6]], deal: [1, [0, 60, 32, 8]], owl: [1, [45, 40, 12, 3]] },   // находка: шанс и веса редкостей
   STAR_SPARKS: 60,       // шестой дубль вещи отдаётся искрами
   GUARD: 22,             // сколько веса врагов заполняет стража
   GUARD_R: 24,           // сколько метров пробегает страж
@@ -149,6 +152,7 @@ const CARDS = {
   wildfire: { r: 2, max: 1, m: 150, need: ['ignis', 'ventus'] },   // пожар: ветер по огню — огонь остаётся на полу и перекидывается
   fury:   { r: 2, max: 1, m: 340 },          // кураж: убийства ускоряют искру
 };
+const SPARKY = new Set(['runes', 'eye', 'haste', 'pierce', 'mirror', 'breath', 'last', 'burst', 'fan', 'fury']);   // страницы только про искру: под обетом молчания их не предлагают
 const CARD_ORDER = Object.keys(CARDS);
 const FX = {
   core: [1, 1.20, 1.42, 1.66], runes: [1, 1.34, 1.70, 2.15], eye: [1, 1.22, 1.45, 1.75], haste: 0.09, flick: 0.85, storm: 0.16, calling: 0.30, potion: 35, amulet: 25,
@@ -162,6 +166,9 @@ const HOUSES = { dragon: { rage: 1.30 }, owl: { four: 1 }, fox: { loot: 1.25 }, 
 // Шесть мест на герое. Уровень места (1–20 за искры) общий для всех его вещей: k — прибавка за уровень. Пустое место не качается
 const GEAR = { wand: { k: 0.05, first: 0.07 }, robe: { k: 4 }, hat: { k: 0.04 }, book: { k: 0.03 }, amulet: { k: 0.03 }, satchel: { k: 0.03 } };   // урон искры и взмаха; здоровье; урон в голову; сила слов; страж; добыча
 const GEAR_ORDER = Object.keys(GEAR), SLOT_ORDER = GEAR_ORDER, GEAR_CAP = [5, 10, 15, 20];
+// Ступени вещей: на уровнях 2, 5 и 10 место на герое меняет сам бой, а не проценты. Слова по ключам — в гостиной (TXT.step)
+const STEPS = { wand: { 2: 'flick', 5: 'strike', 10: 'wave' }, robe: { 2: 'ward', 5: 'mend', 10: 'safe' }, hat: { 2: 'daze', 5: 'slow', 10: 'env' }, book: { 2: 'roll', 5: 'page', 10: 'rank' }, amulet: { 2: 'call', 5: 'heal', 10: 'twice' }, satchel: { 2: 'gift', 5: 'keep', 10: 'key' } };
+const ENV_KILL = new Set(['void', 'lamp', 'glass', 'fire', 'shelf', 'web', 'spike']);
 const gearPrice = (l) => 5 * Math.round((CFG.PRICE[0] + CFG.PRICE[1] * l + CFG.PRICE[2] * l * l) / 5);   // искры за переход с уровня l на l + 1
 // Вещи. r — редкость: 0 рванина, 1 обычная, 2 редкая, 3 особая, 4 легендарная. p — число свойства на первой звезде, ps — прибавка за звезду (itemPow)
 const ITEMS = {
@@ -210,15 +217,15 @@ const FOES = {
   crawler: { hp: 85,  v: 1.40, h: 1.70, r: 0.24, m: 0.9, dmg: 12, xp: 1.0, wind: 0.80, again: 1.8, low: true, near: 2.8 },
   armored: { hp: 150, v: 1.10, h: 1.90, r: 0.27, m: 1.5, dmg: 18, xp: 2.4, wind: 0.95, again: 2.0, helmet: 120, plate: true },
   burner:  { hp: 90,  v: 1.85, h: 1.90, r: 0.24, m: 0.9, dmg: 13, xp: 1.6, wind: 0.75, again: 1.8, aflame: true, shoot: ['candle', 6.5, 16, 4.6, 0.95, 0.85, 11] },
-  brute:   { hp: 620, v: 0.95, h: 2.20, r: 0.33, m: 5.0, dmg: 28, xp: 4.6, wind: 1.05, again: 2.2, tough: true },
+  brute:   { hp: 620, v: 0.95, h: 2.20, r: 0.33, m: 5.0, dmg: 28, xp: 4.6, wind: 1.05, again: 2.2, tough: true, near: 4.3 },
   boss:    { hp: 4000, v: 0.95, h: 2.55, r: 0.42, m: 9, dmg: 16, xp: 0, wind: 1.15, again: 2.3, boss: true, throwT: [4.8, 3.6], call: ['walker', 3] },
   book:    { hp: 34,  v: 3.00, h: 0.50, r: 0.20, m: 0.25, dmg: 6, xp: 0.45, wind: 0.45, again: 1.5, weave: 0.7, fly: true, form: 'book' },
   pawn:    { hp: 90,  v: 1.05, h: 1.25, r: 0.26, m: 1.6, dmg: 15, xp: 1.6, wind: 0.90, again: 2.0, shell: 150, form: 'stone', near: 2.6 },
-  knight:  { hp: 300, v: 1.0,  h: 2.10, r: 0.36, m: 4.5, dmg: 24, xp: 3.6, wind: 0.80, again: 2.2, tough: true, hop: true, form: 'horse' },
+  knight:  { hp: 300, v: 1.0,  h: 2.10, r: 0.36, m: 4.5, dmg: 24, xp: 3.6, wind: 0.80, again: 2.2, tough: true, hop: true, form: 'horse', near: 4.2 },
   queen:   { hp: 4400, v: 0.9, h: 3.10, r: 0.50, m: 9, dmg: 18, xp: 0, wind: 1.10, again: 2.4, boss: true, throwT: [5.2, 4.0], call: ['pawn', 3], form: 'stone' },
   spider:  { hp: 46,  v: 3.00, h: 0.55, r: 0.26, m: 0.4, dmg: 7,  xp: 0.65, wind: 0.50, again: 1.6, weave: 0.6, form: 'spider', near: 2.7 },
   spiderb: { hp: 230, v: 1.70, h: 1.20, r: 0.45, m: 2.2, dmg: 18, xp: 2.6, wind: 0.85, again: 2.1, form: 'spider', near: 2.8, shoot: ['web', 6, 15, 5.5, 0.9, 0.8, 7] },
-  troll:   { hp: 760, v: 0.90, h: 2.80, r: 0.45, m: 6.0, dmg: 32, xp: 5.2, wind: 1.20, again: 2.5, tough: true },
+  troll:   { hp: 760, v: 0.90, h: 2.80, r: 0.45, m: 6.0, dmg: 32, xp: 5.2, wind: 1.20, again: 2.5, tough: true, near: 4.5 },
   weaver:  { hp: 4800, v: 0.9, h: 2.90, r: 0.80, m: 9, dmg: 19, xp: 0, wind: 1.10, again: 2.4, boss: true, throwT: [4.6, 3.4], call: ['spider', 4], form: 'spider' },
 };
 // Предметы, которые можно швырнуть. m — вес; r, h — размер; hp — сколько искр держит; boom — взрывается; loot — с добычей; fire — поджигает; keep — не бьётся
@@ -233,7 +240,7 @@ const THEMES = {
   library: [{ id: 'books', from: 0, mix: { book: 1 } }, { id: 'pawns', from: 0.05, mix: { pawn: 0.7, book: 0.3 } }, { id: 'robes', from: 0, mix: { walker: 0.7, book: 0.3 } }, { id: 'candle', from: 0.1, mix: { burner: 0.4, walker: 0.6 } }, { id: 'knight', from: 0.4, mix: { knight: 0.6, pawn: 0.4 } }, { id: 'armor', from: 0.5, mix: { armored: 0.5, book: 0.5 } }],
   forest:  [{ id: 'spiders', from: 0, mix: { spider: 1 } }, { id: 'robes', from: 0, mix: { walker: 0.75, spider: 0.25 } }, { id: 'spiderb', from: 0.1, mix: { spiderb: 0.55, spider: 0.45 } }, { id: 'rush', from: 0.2, mix: { runner: 0.6, spider: 0.4 } }, { id: 'troll', from: 0.45, mix: { troll: 0.6, spider: 0.4 } }],
 };
-const PLACE_ORDER = ['castle', 'library', 'forest'], BOSS_OF = { castle: 'boss', library: 'queen', forest: 'weaver' };
+const PLACE_ORDER = ['castle', 'library', 'forest'], BOSS_OF = { castle: 'boss', library: 'queen', forest: 'weaver' }, CHASE_OF = { castle: 'runner', library: 'book', forest: 'spider' };   // кто гонится за героем сразу за дверью
 // Двери привала: знак — что ждёт в конце участка; mod — условие опасности, с ним награда лучше. Элита: зеркальный, неподъёмный, с тенью
 const SIGNS = ['book', 'chest', 'potion', 'coins', 'skull', 'portrait'], MODS = { dark: {}, fog: {}, fast: { v: 1.22 }, horde: { n: 1.40, hp: 0.92 }, tough: { hp: 1.35 } }, MOD_ORDER = Object.keys(MODS), ELITES = ['mirror', 'anchor', 'shade'], GIFTS = ['potion', 'guard', 'sparks', 'free'];
 // Сделки портретов. Числа — в W.deal: hp, sparks, n
@@ -289,18 +296,19 @@ function mulberry32(seed) {
 const gearOf = (m, id) => (m.gear && m.gear[id]) || 1, lessonOf = (m, id) => (m.less && m.less[id]) || 0, gearCap = (passed) => GEAR_CAP[clampN(passed | 0, 0, 3)];
 const isOpen = (id, m) => !CARDS[id].m || m.all || (m.best || 0) >= CARDS[id].m || !!(m.opened && m.opened[id]);
 const wornOf = (m, slot) => (m.wear && m.wear[slot]) || null, starsOf = (m, id) => (m.own && m.own[id]) || 0;
+const stepsOf = (m) => { const o = {}; for (const s of SLOT_ORDER) if (wornOf(m, s)) for (const l in STEPS[s]) if (gearOf(m, s) >= +l) o[STEPS[s][l]] = true; return o; };   // какие ступени вещей действуют: { ключ: true }
 function statsOf(m) {
-  const L = (id) => LESSONS[id].v[lessonOf(m, id)], H = HOUSES[m.house] || {}, it = {}, lv = {}; for (const s of SLOT_ORDER) { const id = wornOf(m, s); lv[s] = id ? gearOf(m, s) - 1 : 0; if (id && ITEMS[id]) it[id] = Math.max(1, starsOf(m, id)); }
+  const L = (id) => LESSONS[id].v[lessonOf(m, id)], H = HOUSES[m.house] || {}, it = {}, lv = {}, st = stepsOf(m); for (const s of SLOT_ORDER) { const id = wornOf(m, s); lv[s] = id ? gearOf(m, s) - 1 : 0; if (id && ITEMS[id]) it[id] = Math.max(1, starsOf(m, id)); }
   const P = (id) => (it[id] ? itemPow(id, it[id]) : 0), D = (k, def) => { let v = def; for (const id in it) if (ITEMS[id][k] !== undefined) v = ITEMS[id][k]; return v; }, wand = wornOf(m, 'wand'), robe = wornOf(m, 'robe'), book = wornOf(m, 'book'), am = wornOf(m, 'amulet');
   const hp = (robe ? (ITEMS[robe].hp !== undefined ? ITEMS[robe].hp : CFG.HP) : ITEMS.robe_rags.hp) + (it.book_red ? ITEMS.book_red.hp + 2 * (it.book_red - 1) : 0) + P('robe_pupil') + P('hat_iron') + GEAR.robe.k * lv.robe;
   return { it, hp, dmg: (1 + GEAR.wand.k * lv.wand + (lv.wand > 0 ? GEAR.wand.first : 0)) * (it.wand_ash ? P('wand_ash') : 1), spark: wand ? ITEMS[wand].dmg || 1 : ITEMS.wand_stick.dmg, rpm: wand ? ITEMS[wand].rpm || 1 : ITEMS.wand_stick.rpm, spread: wand ? ITEMS[wand].spread || 1 : ITEMS.wand_stick.spread,
-    flicks: (wand && ITEMS[wand].flicks ? ITEMS[wand].flicks : wand ? CFG.FLICKS : ITEMS.wand_stick.flicks) + (it.bag_well ? 1 : 0), flickK: 1 + (it.bag_well ? P('bag_well') - 1 : 0), throw: D('throw', 1),
+    flicks: (wand && ITEMS[wand].flicks ? ITEMS[wand].flicks : wand ? CFG.FLICKS : ITEMS.wand_stick.flicks) + (it.bag_well ? 1 : 0) + (st.flick ? 1 : 0), flickK: 1 + (it.bag_well ? P('bag_well') - 1 : 0), throw: D('throw', 1),
     head: 1 + GEAR.hat.k * lv.hat + P('hat_bent'), hint: wornOf(m, 'hat') ? (it.hat_owl ? 2 : 1) : 0, voidK: it.hat_owl ? P('hat_owl') : 1,
     word: (1 + GEAR.book.k * lv.book + P('book_plain') + (it.book_ink ? P('book_ink') - 1 : 0) + (it.book_red ? P('book_red') - 1 : 0)), rankUp: it.book_red ? 1 : 0, twice: P('book_chain'), pick: CFG.PICK - (book ? 0 : 1) + (it.book_ink ? 1 : 0),
-    guard: (am ? 1 : 0.7) * (1 + GEAR.amulet.k * lv.amulet) * (it.amul_moon ? 2 : 1), guardPow: it.amul_moon ? P('amul_moon') : 1, guardHeal: P('amul_sun'), leech: P('amul_tooth'), clock: P('amul_clock'),
+    guard: (am ? 1 : 0.7) * (1 + GEAR.amulet.k * lv.amulet) * (it.amul_moon ? 2 : 1), guardPow: it.amul_moon ? P('amul_moon') : 1, guardHeal: P('amul_sun') + (st.heal ? CFG.STEP.heal : 0), leech: P('amul_tooth'), clock: P('amul_clock'),
     loot: (1 + GEAR.satchel.k * lv.satchel + P('bag_school') + (it.bag_smith || it.bag_luck || it.bag_well ? 0.1 : 0) + L('fortune')) * (H.loot || 1), smith: it.bag_smith ? P('bag_smith') : 1, luck: P('bag_luck'),
-    thorn: P('wand_thorn'), willow: it.wand_willow ? P('wand_willow') : 1, star: P('wand_star'), dodge: P('robe_shadow'), reroll: D('reroll', 0), ember: P('robe_ember'), silver: P('robe_silver'), bolt: P('hat_storm'),
-    heal: H.heal || 1, rage: H.rage || 1, four: !!H.four, focus: 1 + L('focus'), first: L('spark'), echo: L('echo'), brew: L('brew'), second: L('second'), grit: L('grit'), omen: L('omen'), ready: L('ready') };
+    thorn: P('wand_thorn'), willow: it.wand_willow ? P('wand_willow') : 1, star: P('wand_star'), dodge: P('robe_shadow'), reroll: D('reroll', 0) + (st.roll ? 1 : 0), ember: P('robe_ember'), silver: P('robe_silver'), bolt: P('hat_storm'),
+    st, heal: H.heal || 1, rage: H.rage || 1, four: !!H.four, focus: 1 + L('focus'), first: L('spark'), echo: L('echo'), brew: L('brew'), second: L('second'), grit: L('grit'), omen: L('omen'), ready: L('ready') };
 }
 
 // ---------- Поход ----------
@@ -311,7 +319,7 @@ function createRun(seed, meta) {
   const run = { v: 3, seed: seed || 1, meta: m, M, n, n0: n, leg: 0, at: 0, hp: M.hp, maxHp: M.hp, cards: {}, order: [], forms: { up: null, side: null, down: null }, pool: CARD_ORDER.filter((k) => isOpen(k, m)), xp: 0, lvl: 0, picks: 0, rolled: 0, took: 0, rerolls: 1 + (m.opened.reroll ? 1 : 0) + M.reroll, four: M.four, path: null, guard: 0, second: M.second > 0,
     sparks: 0, sent: 0, on: 0, points: 0, kills: 0, heads: 0, flung: 0, found: [], kept: 0, best: { k: null, n: 0 }, extra: 0, time: 0, vk: 0, dist: 0, places: 0, learn: { ...(m.learn || {}) }, tries: {}, over: null,
     atDoor: false, doors: null, after: false, beaten: -1, got: {}, card: null, cardQ: [], dup: 0, dupIn: 0, mhp: M.hp };   // для «Продолжить»: у дверей привала (и какие двери); босс места побеждён; какие источники уже отдали находку; карточка, которую ещё не закрыли; искры за шестые дубли
-  run.slots = run.forms; run.picks += M.ready + CFG.SKIP_PAGES * n + (m.runs ? 1 : 0); return run;   /* со второго похода страница ждёт прямо на пороге */
+  run.slots = run.forms; run.strong = (n ? CFG.SKIP_PAGES[0] + CFG.SKIP_PAGES[1] * (n - 1) : 0) + (M.st.page ? 1 : 0); run.picks += M.ready + run.strong + (m.runs ? 1 : 0); for (let i = 0; i < n; i++) run.dist += PLACES[PLACE_ORDER[i % 3]].exit; run.d0 = run.dist; return run;   /* со второго похода страница ждёт прямо на пороге */
 }
 const has = (run, id) => run.cards[id] || 0, placeOf = (run) => PLACE_ORDER[run.n % 3], lapOf = (run) => Math.floor(run.n / 3) + 1;
 const partsOf = (run) => ({ core: has(run, 'core'), runes: has(run, 'runes'), eye: has(run, 'eye'), lvl: gearOf(run.meta, 'wand'), wand: wornOf(run.meta, 'wand') });
@@ -335,11 +343,11 @@ function canTake(run, id) {
 }
 // Страницы книги. Набор зависит только от сида, участка, уровня и числа перебросов. Пока есть пустое направление, одна страница — новое слово; своё слово приходит рангом
 function offer(run) {
-  const r = rngOf(run, 31 + run.rolled * 7 + run.lvl * 101 + run.took * 977), rare = run.rareNext, out = [], N = run.M.pick + (run.four ? 1 : 0), w = CFG.RARITY.map((q, i) => (i ? q * (1 + (run.n + run.M.omen) * (i === 2 ? 0.9 : 0.5)) : rare ? 0 : q)); if (rare === 'boss') w[1] *= 0.25;
+  const r = rngOf(run, 31 + run.rolled * 7 + run.lvl * 101 + run.took * 977), rare = run.rareNext || (run.strong > 0 ? 'rare' : false), hush = !!(run.path && run.path.hush), out = [], N = run.M.pick + (run.four ? 1 : 0), w = CFG.RARITY.map((q, i) => (i ? q * (1 + (run.n + run.M.omen) * (i === 2 ? 0.9 : 0.5)) : rare ? 0 : q)); if (rare === 'boss') w[1] *= 0.25;
   const mine = wordsOf(run), free = DIRS.filter((d) => !run.forms[d]), fresh = WORD_ORDER.filter((id) => !mine.some((q) => q.id === id)), push = (id) => { if (!out.includes(id) && canTake(run, id)) out.push(id); };
   if (free.length && fresh.length) for (let k = mine.length ? 1 : Math.min(2, N - 1); k > 0 && fresh.length; k--) push(fresh.splice(Math.floor(r() * fresh.length), 1)[0] + ':' + pickOf(free, r));
   const up = mine.filter((q) => q.r < 3); if (up.length && r() < (rare ? 0.9 : 0.45)) { const q = pickOf(up, r); push(q.id + ':' + q.dir); } if (!free.length && fresh.length && r() < 0.22) push(pickOf(fresh, r) + ':' + pickOf(DIRS, r));   // изредка — замена
-  for (let guard = 0; out.length < N && guard < 200; guard++) { let t = r() * (w[0] + w[1] + w[2]), k = 0; while (k < 2 && t > w[k]) { t -= w[k]; k++; } const pool = run.pool.filter((id) => CARDS[id].r === k && canTake(run, id) && !out.includes(id)); if (pool.length) out.push(pickOf(pool, r)); }
+  for (let guard = 0; out.length < N && guard < 200; guard++) { let t = r() * (w[0] + w[1] + w[2]), k = 0; while (k < 2 && t > w[k]) { t -= w[k]; k++; } const pool = run.pool.filter((id) => CARDS[id].r === k && canTake(run, id) && !out.includes(id) && !(hush && SPARKY.has(id))); if (pool.length) out.push(pickOf(pool, r)); }
   return out.slice(0, N);
 }
 function reroll(run) { if (run.rerolls <= 0) return false; run.rerolls--; run.rolled++; return true; }
@@ -348,7 +356,9 @@ function give(run, id) {
   const p = pageOf(id); if (p.word) { const old = run.forms[p.dir]; if (old && old !== p.word) { delete run.cards[old]; delete run.cards[old + ':' + p.dir]; } setForm(run, p.dir, p.word); const n = old === p.word ? has(run, p.word) + 1 : 1; run.cards[p.word] = run.cards[id] = n; run.order.push(id); return; }
   run.cards[id] = has(run, id) + 1; run.order.push(id); if (id === 'amulet') { run.maxHp += FX.amulet; run.hp += FX.amulet; }
 }
-function take(run, id) { if (!canTake(run, id)) return false; run.picks--; run.rolled = 0; run.took++; run.rareNext = false; run.four = false; if (id === 'potion') healRun(run, FX.potion); else give(run, id); return true; }
+function take(run, id) { if (!canTake(run, id)) return false; const n = takeN(run, id); run.picks--; run.rolled = 0; run.took++; run.rareNext = false; run.four = false; if (run.strong > 0) run.strong--; if (id === 'potion') healRun(run, FX.potion); else for (let i = 0; i < n; i++) give(run, id); return true; }
+// Сколько раз ляжет страница, если взять её сейчас: сильная (run.strong > 0, порог похода не из замка) — дважды, пока позволяет предел
+function takeN(run, id) { if (id === 'potion') return 1; const p = pageOf(id), strong = run.strong > 0; if (p.word) { const cur = run.forms[p.dir] === p.word ? has(run, p.word) : 0; return (strong || (run.M.st.rank && !cur)) && cur + 2 <= 3 ? 2 : 1; } return strong && has(run, id) + 2 <= CARDS[id].max ? 2 : 1; }
 const xpNeed = (run) => CFG.XP[0] + CFG.XP[1] * run.lvl;
 // Двери привала: знак и, если есть, условие опасности. На первых трёх местах дверей две (или сколько стоит в месте), глубже — три
 function doorsOf(run, P) {
@@ -360,14 +370,14 @@ function doorsOf(run, P) {
 
 // Встречи участка: метка на пути, состав по весу, откуда выходят. Толпа растёт плавно от входа к боссу; полное вступление с уроками — только в первом походе
 function planLeg(run, P) {
-  const r = rngOf(run, 11), leg = run.leg, a = leg ? P.stops[leg - 1] : 0, b = leg < P.stops.length ? P.stops[leg] : P.boss, p = run.path || {}, mod = MODS[p.mod] || {}, list = THEMES[P.id] || THEMES.castle, G = [], L = !leg && !run.n && !run.meta.runs ? ['side', 'combo', 'parry'].filter((k) => run.learn[k]) : [], used = new Set(), a0 = a + (leg ? 1.5 : L.length ? 3 : 6);   // уроки: одинокая мантия вместо встречи; без уроков первая встреча ждёт на шестом метре
+  const r = rngOf(run, 11), leg = run.leg, a = leg ? P.stops[leg - 1] : 0, b = leg < P.stops.length ? P.stops[leg] : P.boss, p = run.path || {}, mod = MODS[p.mod] || {}, list = THEMES[P.id] || THEMES.castle, G = [], L = !leg && !run.n && !run.meta.runs ? ['side', 'combo', 'parry'].filter((k) => run.learn[k]) : [], used = new Set(), a0 = a + (leg ? 1.5 : L.length ? 3 : 4.5), chase = leg && !L.length && P.doors[leg - 1] && P.doors[leg - 1][0].s > a ? CHASE_OF[P.id] || 'runner' : null;   // уроки: одинокая мантия вместо встречи; без уроков первая встреча ждёт на шестом метре
   // Где на участке можно воевать: от привала до 10,5 м перед следующим, кроме тихого места (calm) и проёма двери [d − 7, d + 1] — косяк закрывает обзор. До двери воюют с теми, кто вышел до неё
   const d0 = leg && P.doors[leg - 1] && P.doors[leg - 1][0].s > a ? P.doors[leg - 1][0].s : null, lim = leg < P.stops.length && P.doors[leg] ? P.doors[leg][0].s - 1 : 1e9, cut = []; if (d0 !== null) cut.push([d0 - 7, d0 + 1]); if (P.calm && P.calm[1] > a && P.calm[0] < b) cut.push(P.calm);
   let segs = [[a0, b - 10.5]]; for (const c of cut) segs = segs.flatMap(([u, v]) => [[u, Math.min(v, c[0])], [Math.max(u, c[1]), v]]); segs = segs.filter(([u, v]) => v - u >= 3); if (!segs.length) segs = [[a0, a0]];
   const total = segs.reduce((q, [u, v]) => q + v - u, 0), n0 = Math.max(total >= 8 ? 2 : 1, 1 + Math.round(total / CFG.GROUP[2])), n = L.length ? Math.max(n0, L.length + 1) : n0, where = (t) => { for (const [u, v] of segs) { if (t <= v - u + 1e-6) return u + t; t -= v - u; } return segs[segs.length - 1][1]; };
   for (let i = 0; i < n; i++) {
     const at = where(total * (n > 1 ? i / (n - 1) : 0)), pre = d0 !== null && at < d0, lm = pre ? d0 - 0.5 : lim, u = at / P.length, H = hardOf(run.n + u * CFG.GROUP_IN), first = L.length > 0 && i <= L.length, open = list.filter((t) => t.from <= u + (run.meta.runs ? 0.17 : 0.02)), th = (i === 1 && p.theme && list.find((t) => t.id === p.theme)) || (first ? list[0] : pickOf(open, r));   /* со второго похода составы открываются раньше: начало не повторяется */
-    let w = (CFG.GROUP[0] + CFG.GROUP[1] * at) * (1 + CFG.GROUP[3] * Math.min(run.n, 6)) * (mod.n || 1) * (i === n - 1 && n > 1 ? 1.1 : 0.9 + r() * 0.2); const units = [], lesson = L[i];
+    let w = (CFG.GROUP[0] + CFG.GROUP[1] * at) * (1 + CFG.GROUP[3] * Math.min(run.n, 6)) * (mod.n || 1) * (i === n - 1 && n > 1 ? 1.1 : 0.9 + r() * 0.2); if (chase && !i) w = Math.max(w * 0.4, w - (CFG.CHASE[2] + 0.5) * FOES[chase].xp);   /* вес погони вынут из первой встречи: всего врагов на участке столько же */ const units = [], lesson = L[i];
     while (w > 0.3 && units.length < CFG.GROUP_MAX) { let t = r(), type = Object.keys(th.mix)[0]; for (const [k, q] of Object.entries(th.mix)) { if (t < q) { type = k; break; } t -= q; } if ((FOES[type].tough && units.filter((q) => FOES[q].tough).length >= 1 + (run.n > 2)) || FOES[type].xp > w + 1.4 || (FOES[type].shoot && units.filter((q) => FOES[q].shoot).length >= 2)) type = Object.keys(th.mix).reduce((x, y) => (FOES[y].xp < FOES[x].xp ? y : x)); units.push(type); w -= FOES[type].xp; }
     if (lesson) { units.length = 0; units.push('walker'); } units.sort((x, y) => FOES[x].xp - FOES[y].xp + (r() - 0.5) * 1.5);
     const near = P.spawns.filter((q) => q.kind !== 'far' && q.s > at + 7.5 && q.s < Math.min(at + 19, b + 4, lm)), far = P.spawns.filter((q) => q.kind === 'far' && q.s > at + (pre ? 5 : 15) && q.s < Math.min(at + 34, lm)), any = { s: Math.min(at + 25, P.length + 6, lm - 0.5), x: pathX(P, Math.min(at + 25, lm - 0.5)), y: 0, kind: 'far' };
@@ -375,6 +385,8 @@ function planLeg(run, P) {
     const elite = !lesson && ((p.sign === 'skull' && !pre && !G.some((g) => g.elite)) || (run.n > 0 && r() < CFG.ELITE[2])) ? pickOf(ELITES, r) : null; if (elite) { const k = q.findIndex((u2) => !FOES[u2.type].tough && !FOES[u2.type].fly && FOES[u2.type].xp >= 1); if (k >= 0) q[k].elite = elite; else q.push({ t: t + 0.6, type: 'walker', sp: far.length ? pickOf(far, r) : any, elite }); }   /* за дверью с черепом элита ждёт в первой же встрече: награда — с неё */
     G.push({ at, theme: th.id, q, n: q.length, hp: H.hp * (mod.hp || 1) * CFG.LEG[Math.min(leg, 2)], v: H.v * (mod.v || 1), dmg: H.dmg, id: leg * 10 + i, done: false, left: q.length, t0: 0, last: 0, lesson, elite: !!elite });
   }
+  if (chase) { const d = FOES[chase], k = CFG.CHASE[2] + (r() < 0.5 ? 1 : 0), H = hardOf(run.n + a / P.length * CFG.GROUP_IN), q = []; for (let i = 0; i < k; i++) { const s = d0 + CFG.CHASE[0] + (CFG.CHASE[1] - CFG.CHASE[0]) * i / (k - 1); q.push({ t: i * 0.25, type: chase, sp: { s, x: pathX(P, s) + (i % 2 ? 0.5 : -0.5), y: d.fly ? 1.4 : 0, kind: 'far' } }); }
+    G.unshift({ at: a, theme: list[0].id, q, n: k, hp: H.hp * (mod.hp || 1) * CFG.LEG[Math.min(leg, 2)], v: H.v * (mod.v || 1), dmg: H.dmg, id: leg * 10 + 9, done: false, left: k, t0: 0, last: 0, lesson: undefined, elite: false, chase: true }); }   /* погоня: быстрые выбегают из-за двери, как только она открылась, — после привала не пусто */
   return G;
 }
 
@@ -395,12 +407,11 @@ function createPlace(run) {
 // Привал: двери из run.doors, у каждой — куда смотреть
 function stopOf(W, heal, gifts, sent) { const run = W.run, P = W.P, D = PLACES[W.place].doors[run.leg - 1] || [], doors = run.doors.map((d) => ({ ...d })); doors.forEach((d, i) => { const q = D[i % (D.length || 1)] || { x: (i - (doors.length - 1) / 2) * 2.4, s: W.base + 9, y: 0, h: 3.6 }, g = angles(W, q.x, floorAt(P, q.s) + (q.y || 0) + q.h * 0.5, q.s); d.x = q.x; d.s = q.s; d.yaw = g[0]; d.pitch = g[1]; }); return { i: run.leg - 1, heal, gifts, sent, doors, aim: -1, t: 0 }; }
 function startLeg(W) {
-  const run = W.run, P = W.P, leg = run.leg, a = leg ? P.stops[leg - 1] : 0, b = leg < P.stops.length ? P.stops[leg] : P.boss, r = rngOf(run, 77); W.shield = has(run, 'ward') > 0; W.dodge = Math.floor(run.M.dodge) + (r() < run.M.dodge % 1 ? 1 : 0); W.legSparks = run.sparks; W.groups = W.groups.filter((g) => !g.done).concat(planLeg(run, P)); W.mute = !!(run.path && run.path.hush); W.gate = leg < P.stops.length && P.doors[leg] ? P.doors[leg][0].s : 1e9; W.door0 = leg && P.doors[leg - 1] && P.doors[leg - 1][0].s > a ? P.doors[leg - 1][0].s : null;
+  const run = W.run, P = W.P, leg = run.leg, a = leg ? P.stops[leg - 1] : 0, b = leg < P.stops.length ? P.stops[leg] : P.boss, r = rngOf(run, 77); W.shield = has(run, 'ward') > 0 || !!run.M.st.ward; W.dodge = Math.floor(run.M.dodge) + (r() < run.M.dodge % 1 ? 1 : 0); W.legSparks = run.sparks; W.groups = W.groups.filter((g) => !g.done).concat(planLeg(run, P)); W.mute = !!(run.path && run.path.hush); W.gate = leg < P.stops.length && P.doors[leg] ? P.doors[leg][0].s : 1e9; W.door0 = leg && P.doors[leg - 1] && P.doors[leg - 1][0].s > a ? P.doors[leg - 1][0].s : null;
   for (const p of P.props) if (p.s >= a && p.s < b && p.s > W.base - 1) { if (p.kind === 'key') W.props.push(keyAt(W, p.x, p.y || 2.3, p.s)); else if (PROPS[p.kind]) W.props.push(propAt(W, p.kind, p.x, p.s, p.y || 0)); }
   const spot = (kind, n) => { for (let i = 0, g = 0; i < n && g < 60; g++) { const s = a + 8 + r() * (b - a - 14), x = pathX(P, s) + (r() < 0.5 ? -1 : 1) * (1.6 + r() * 0.6); if (P.solids.some(([u, v, q]) => Math.hypot(u - x, v - s) < q + 0.4) || W.props.some((q) => Math.hypot(q.x - x, q.s - s) < 1.6) || inVoid(W, x, s)) continue; W.props.push(kind === 'key' ? keyAt(W, 0, 2.4, s) : propAt(W, kind, x, s, 0)); i++; } };
-  { const pa = run.path, d1 = W.door0; W.pay = pa && pa.sign && !pa.paid && leg ? (d1 !== null ? d1 : a) + 1 : null;   /* награда двери — сразу за ней: страница и монеты на первом шаге, вещь — в сундуке на 6–10 м */
-    if (pa && pa.sign === 'chest' && !pa.paid && leg) { const base = d1 !== null ? d1 : a; for (let g = 0; g < 24; g++) { const s = base + 6 + r() * 4, x = pathX(P, s) + (r() < 0.5 ? -1 : 1) * (1.1 + r() * 0.6); if (g < 23 && (P.solids.some(([u, v, q]) => Math.hypot(u - x, v - s) < q + 0.4) || W.props.some((q) => Math.hypot(q.x - x, q.s - s) < 1.3) || inVoid(W, x, s))) continue; const c = propAt(W, 'chest', x, s, 0); c.gift = true; c.src = 'gift' + leg; W.props.push(c); break; } } }
-  spot('pot', has(run, 'pots') * 2); spot('chest', has(run, 'scout')); if (has(run, 'scout') && !W.props.some((q) => q.kind === 'key')) spot('key', 1);
+  { const pa = run.path, d1 = W.door0; W.pay = pa && pa.sign && !pa.paid && leg ? (d1 !== null ? d1 : a) + 1 : null; }   /* награда двери — сразу за ней, на первом шаге: страница, монеты и вещь */
+  spot('pot', has(run, 'pots') * 2); spot('chest', has(run, 'scout')); if ((has(run, 'scout') || run.M.st.key) && !W.props.some((q) => q.kind === 'key')) spot('key', 1);
 }
 const keyAt = (W, x, h, s, y = h + floorAt(W.P, s)) => ({ id: W.nid++, src: 'key' + Math.round(s * 10), kind: 'key', x, y, s, x0: x, y0: y, s0: s, t: -1, hp: 1, dead: false, fy: floorAt(W.P, s) });
 const propAt = (W, kind, x, s, h) => ({ id: W.nid++, src: kind + Math.round(s * 10), kind, x, y: floorAt(W.P, s) + h, s, fy: floorAt(W.P, s), hp: PROPS[kind].hp, dead: false, state: '', st: 0, T: 0, vx: 0, vy: 0, vs: 0 });   // y у предмета — низ, от нуля места (как было у котла)
@@ -466,6 +477,7 @@ function hurt(W, z, dmg, part, info) {
   if (z.lesson && !z.ctx && info.spark && W.run.learn[z.lesson]) real = Math.min(real, Math.max(0, z.hp - z.hp0 * 0.34));   // учебную мантию искры только толкают, пока жест не сделан
   if (d.boss) real *= (info.spark ? CFG.BOSS_SPARK : 1) * (z.open > 0 ? CFG.BOSS_OPEN : 1) * (z.state === 'wind' ? 1.5 : 1); else if (W.rage) real *= 1 + CFG.RAGE_HURT * W.rage + W.weary;
   if (z.state === 'hang' || z.state === 'stuck') real *= CFG.FLOAT_MUL; else if (z.state === 'down') real *= CFG.DOWN_MUL;
+  if (info.spark && part === 'head' && W.run.M.st.daze && !z.dazed && !d.boss && !d.tough && !z.lesson && z.state === 'strike' && !z.did) { z.dazed = true; releaseSlot(W, z); z.state = 'back'; z.st = 0; z.rush = false; emit(W, 'stagger', { id: z.id, p: info.p || midOf(z) }); }   /* ступень шляпы: искра в голову сбивает замах, раз на врага */
   const rel = d.boss || !info.spark ? 1 : clampN(real / (z.hp0 * CFG.STAG_HP), CFG.STAG_MIN, 1); z.hp -= real; z.slow = Math.min(1, z.slow + (info.burn ? 0 : d.boss ? 0.04 : d.tough ? 0.15 : CFG.STAGGER) * (part === 'head' ? 1.2 : 1) * rel);
   if ((d.tough || z.elite === 'anchor') && z.crack < 1 && !info.burn) { z.crack = Math.min(1, z.crack + real / (z.hp0 * CFG.CRACK)); if (z.crack >= 1) emit(W, 'crack', { id: z.id }); }
   if (!d.boss && info.push && standing(z) && z.state !== 'strike') {   // замахнувшегося искры не сдвигают: удар придёт, его надо отразить
@@ -486,11 +498,11 @@ function kill(W, z, part, info) {
   const head = part === 'head', run = W.run, d = z.d, how = info.how || (info.burn ? 'fire' : info.blast ? 'boom' : 'wand'), v = info.v || (z.state === 'fly' ? [z.vx, z.vy, z.vs] : [0, 0, 0]), n = info.n || [0, 0];
   if (z.elite === 'shade' && !z.twice) { z.twice = true; z.hp = z.hp0 * 0.6; z.v *= 1.3; z.burn = 0; z.ice = 0; z.crack = 0; if (z.state !== 'fly') { z.state = 'down'; z.st = 0; z.T = 1.1; } emit(W, 'shade', { id: z.id }); return; }   // хозяин-тень встаёт второй раз
   z.slot = releaseSlot(W, z); z.air = z.y > 0.05 && !z.pin; if (z.state !== 'fly') { z.vx = z.vs = 0; z.vy = Math.min(0, z.vy); } z.state = 'dead'; z.st = 0; z.ice = 0; z.fw = null; run.kills++; if (head) run.heads++; const G = W.groups.find((g) => g.id === z.g); if (G) G.left--;
-  const sk = STYLE_OF[how] || null, S = W.style; if (sk) { if (sk !== 'guard') run.flung++; if (S.t <= 0) S.x = 1; else if (S.k !== sk) S.x = Math.min(CFG.STYLE_MAX, S.x + 1); S.k = sk; S.t = CFG.STYLE_T; if (S.x > run.best.n || !run.best.k) run.best = { k: sk, n: S.x }; emit(W, 'style', { name: sk, x: S.x, n: S.x }); W.flicks = Math.min(W.flickMax, W.flicks + CFG.FLICK_KILL); if (run.M.leech) { const h = healRun(run, run.M.leech); if (h > 0.5) emit(W, 'heal', { n: h }); } }
+  const sk = STYLE_OF[how] || null, S = W.style; if (sk) { if (sk !== 'guard') run.flung++; if (S.t <= 0) S.x = 1; else if (S.k !== sk) S.x = Math.min(CFG.STYLE_MAX, S.x + 1); S.k = sk; S.t = CFG.STYLE_T; if (S.x > run.best.n || !run.best.k) run.best = { k: sk, n: S.x }; emit(W, 'style', { name: sk, x: S.x, n: S.x }); W.flicks = Math.min(W.flickMax, W.flicks + (run.M.st.env && ENV_KILL.has(sk) ? 1 : CFG.FLICK_KILL)); if (run.M.leech) { const h = healRun(run, run.M.leech); if (h > 0.5) emit(W, 'heal', { n: h }); } }
   const sm = sk && S.t > 0 ? 1 + CFG.STYLE_K * (S.x - 1) : 1, ex = (z.elite ? CFG.ELITE[1] : 1) * sm * (how === 'void' ? run.M.voidK : 1);
   emit(W, 'kill', { id: z.id, type: z.type, part, head, x: z.x, y: z.y + z.fy + (z.low ? 0.4 : d.h * 0.6), s: z.s, xp: d.xp, p: info.p, d: info.d, blast: info.blast, burn: info.burn, word: info.word, how, vx: v[0], vy: v[1], vs: v[2], nx: n[0], ns: n[1], style: sk, elite: z.elite });
   earn(W, (CFG.SPARK * d.xp + (head ? 0.4 * CFG.SPARK : 0)) * payOf(run.n) * ex * (how === 'void' ? 2 : 1)); run.xp += d.xp * ex; if (W.mode !== 'boss' || !d.boss) while (run.xp >= xpNeed(run)) { run.xp -= xpNeed(run); run.lvl++; run.picks++; emit(W, 'level', { lvl: run.lvl }); }
-  if (!W.beast) run.guard = Math.min(1, run.guard + d.xp / CFG.GUARD * run.M.guard * (1 + FX.calling * has(run, 'calling')));
+  if (!W.beast) run.guard = Math.min(1, run.guard + d.xp / CFG.GUARD * run.M.guard * (1 + FX.calling * (has(run, 'calling') + (run.M.st.call ? 1 : 0))));
   const bm = has(run, 'burst'), K = powOf(run) * (d.h / 1.8); if (d.aflame) W.fuses.push({ t: 0.10, x: z.x, y: z.fy + z.y + 0.8, s: z.s, r: FX.burnerR, dmg: FX.burnerDmg * powOf(run), src: 'burner' }); if (head && bm && !info.blast) W.fuses.push({ t: 0.04, x: z.x, y: z.fy + (z.low ? 0.4 : d.h * 0.9), s: z.s, r: FX.burst[bm][0], dmg: FX.burst[bm][1] * K, src: 'head' });
   if (z.burn > 0 && has(run, 'ignis') > 2) for (const o of alive(W)) if (Math.hypot(o.x - z.x, o.s - z.s) < 2.4) ignite(W, o, 0.8);
   if (has(run, 'fury')) { W.fury = Math.min(FX.furyMax, W.fury + 1); W.furyT = FX.furyT; } if (has(run, 'wisps') && ++run.vk >= FX.wisps) { run.vk = 0; const h = healRun(run, FX.wispsHp); if (h > 0) emit(W, 'heal', { n: h }); }
@@ -562,6 +574,7 @@ function bump(W, b, o, sp) {
   b.n++; emit(W, 'strike', { id: b.id, hit: o.id, n: b.n, p, v: sp }); if (b.fw && !wind) carry(W, b, p, 'foe', o); if (wind && b.n === 1) emit(W, 'form', { word: 'ventus', p, form: 'side', rank: b.fr || 1, r: 2, id: b.id }); if (wind && (o.burn > 0 || b.burn > 0)) wildfire(W, p);
   const dmg = CFG.HIT_FOE * powOf(run) * fr * Math.pow(m, 0.6) * (b.d ? 1 : run.M.smith) * (o.d.boss ? CFG.BOSS_BODY : 1) + (wind ? WORDS.ventus.side.dmg * wordPow(run, b.fr) : 0);
   hurt(W, o, dmg, 'torso', { blast: true, quiet: true, how, v, p, d: [v[0] * 0.1, 0.3, v[2] * 0.1] }); if (b.burn > 0) ignite(W, o, 0.8);
+  if (run.M.st.strike && b.n === 1) { const e = nearest(W, p, 1, CFG.STEP.strike, [o.id, b.id]).filter((q) => standing(q) && !heavy(q) && !q.d.tough)[0]; if (e) { b.n++; emit(W, 'strike', { id: b.id, hit: e.id, n: b.n, p: midOf(e), v: sp }); hurt(W, e, dmg * 0.6, 'torso', { blast: true, quiet: true, how, v, p: midOf(e) }); if (e.state !== 'dead') knock(W, e, 0.9); } }   /* ступень палочки: брошенное тело сбивает ещё одного рядом */
   if (o.d.boss && ((o.state === 'strike' && !o.did) || o.state === 'wind') && fr > 0.2) { releaseSlot(W, o); o.state = 'back'; o.st = 0; o.rush = false; emit(W, 'stagger', { id: o.id, p }); }   // прилетело в замахнувшегося босса — удар сорван
   if (o.state !== 'dead' && !heavy(o) && !o.d.tough && o.state !== 'window' && o.state !== 'entry') { if (m * sp > 3 * o.d.m) { toss(W, o, [b.vx * 0.55, 2.6 + sp * 0.14, b.vs * 0.55 + 1], b.by); o.how = how; } else if (standing(o)) knock(W, o, 0.9); } else if (o.state !== 'dead') o.slow = 1;
   if (b.d) { if (b.state !== 'dead') { const self = (CFG.HIT_SELF[0] * powOf(run) + CFG.HIT_SELF[1] * b.hp0) * fr * (b.soft ? CFG.SOFT : 0.8) * Math.min(1.3, Math.sqrt(o.d.m / m)); hurt(W, b, self, 'torso', { blast: true, quiet: true, how: 'body', v, p: midOf(b) }); } } else if (!PROPS[b.kind].keep) { emit(W, 'slam', { id: b.id, prop: b.kind, p, n: [0, 0, -1], into: 'foe', v: sp, kill: true, word: null, rank: 0 }); return breakProp(W, b, p, 'foe'); }
@@ -651,15 +664,16 @@ function fling(W, T, f) {
   if (z && z.d.tough) { topple(W, z, dir, f); emit(W, 'fling', ev); return true; }
   if (dir === 'up') {
     if (combo) { toss(W, p, [0, CFG.SKY_V, 0.6]); ev.v = [0, CFG.SKY_V, 0.6]; }
-    else { const nw = Math.floor(run.M.willow) + (W.rnd() < run.M.willow % 1 ? 1 : 0), also = z && nw > 1 ? nearest(W, c, nw - 1, 2.8, [z.id]).filter((o) => !heavy(o) && !o.d.tough && standing(o)) : []; lift(W, p); for (const o of also) lift(W, o); if (z) W.lock = z.id; if (word && z) wordUp(W, z, word, rank, star ? run.M.star : 1); }
+    else { const nw = Math.floor(run.M.willow) + (W.rnd() < run.M.willow % 1 ? 1 : 0) + (run.M.st.wave ? CFG.STEP.wave[1] : 0), also = z && nw > 1 ? nearest(W, c, nw - 1, 2.8, [z.id]).filter((o) => !heavy(o) && !o.d.tough && standing(o)) : []; lift(W, p); for (const o of also) lift(W, o); if (z) W.lock = z.id; if (word && z) wordUp(W, z, word, rank, star ? run.M.star : 1); }
   } else if (dir === 'down') {
     if (combo) { toss(W, p, [0, -CFG.SLAM_V, 0]); p.slam = true; p.how = 'slam'; p.sw = word ? [word, rank, star ? run.M.star : 1] : null; ev.v = [0, -CFG.SLAM_V, 0]; }
-    else if (z) { const fl = [z.x, z.fy, z.s]; hurt(W, z, CFG.TRIP * powOf(run), 'torso', { blast: true, quiet: true, how: 'slam', p: c, v: [0, -6, 0] }); emit(W, 'slam', { id: z.id, p: fl, n: [0, 1, 0], into: 'floor', v: 6, kill: z.state === 'dead', word, rank, r: 0 }); if (z.state !== 'dead') knock(W, z, CFG.TRIP_T); if (word) wordDown(W, fl, word, rank, 0.7 * (star ? run.M.star : 1)); }
+    else if (z) { const fl = [z.x, z.fy, z.s]; hurt(W, z, CFG.TRIP * powOf(run), 'torso', { blast: true, quiet: true, how: 'slam', p: c, v: [0, -6, 0] }); emit(W, 'slam', { id: z.id, p: fl, n: [0, 1, 0], into: 'floor', v: 6, kill: z.state === 'dead', word, rank, r: 0 }); if (z.state !== 'dead') knock(W, z, CFG.TRIP_T); if (run.M.st.wave) for (const o of nearest(W, c, CFG.STEP.wave[1], CFG.STEP.wave[0], [z.id]).filter((q) => standing(q) && !heavy(q) && !q.d.tough)) { hurt(W, o, CFG.TRIP * powOf(run) * 0.6, 'torso', { blast: true, quiet: true, how: 'slam', p: midOf(o), v: [0, -6, 0] }); if (o.state !== 'dead') knock(W, o, CFG.TRIP_T); }   /* ступень палочки: подсечка валит и соседей */ if (word) wordDown(W, fl, word, rank, 0.7 * (star ? run.M.star : 1)); }
     else breakProp(W, p, c, 'slam');
   } else {
     const A = aimThrow(W, p, f, V * (word === 'cometa' ? WORDS.cometa.side.v : 1)); toss(W, p, A.v); ev.v = A.v; ev.to = A.to; if (word) { p.fw = word; p.fr = rank; p.fk = star ? run.M.star : 1; if (word === 'cometa') { p.comet = true; if (A.p) { const m = Math.hypot(A.p[0] - c[0], A.p[1] - c[1], A.p[2] - c[2]) || 1, v = Math.hypot(A.v[0], A.v[1], A.v[2]); p.vx = (A.p[0] - c[0]) / m * v; p.vy = (A.p[1] - c[1]) / m * v; p.vs = (A.p[2] - c[2]) / m * v; } else p.vy = Math.max(0.5, p.vy * 0.3); }
       if (word === 'levo' && z) { const w = WORDS.levo.side; for (const o of nearest(W, c, w.n + rank - 1, w.r, [z.id]).filter((q) => !heavy(q) && !q.d.tough && standing(q))) { toss(W, o, [A.v[0] * w.k, A.v[1] * w.k + 1, A.v[2] * w.k], p.by); } emit(W, 'form', { word, p: c, form: 'side', rank, r: w.r }); p.fw = null; } }
   }
+  if (z && z.lesson === 'parry' && !z.ctx && (z.thrown = (z.thrown || 0) + 1) >= 2) z.hp = Math.min(z.hp, 1);   /* урок отражения не держит у стены: со второго броска мантия гибнет */
   const L = W.lesson; if (L && z && L.id === z.id) { if (L.kind === 'side' && dir === 'side') learned(W, 'side'); else if (L.kind === 'combo') { if (dir === 'up') L.step = 'down'; else if (dir === 'down' && combo) learned(W, 'combo'); } }
   emit(W, 'fling', ev); return true;
 }
@@ -716,7 +730,7 @@ function wordDown(W, p, id, r, k, again) {   // кольцо: волна от т
 // ---------- Щит и отражение ----------
 // Отпустил палец — палочка рисует круг: щит на SHIELD_T. Удар в первые PARRY секунд щита отбит, позже — погашен на 60%
 function reflect(W, z, j) {
-  const run = W.run; W.flicks = Math.min(W.flickMax, W.flicks + 1); W.hush = CFG.PARRY_SLOW[0]; W.safe = Math.max(W.safe, 0.6); if (run.M.clock) W.halt = run.M.clock;
+  const run = W.run; W.flicks = Math.min(W.flickMax, W.flicks + 1); W.hush = CFG.PARRY_SLOW[0]; W.safe = Math.max(W.safe, 0.6); if (run.M.clock) W.halt = run.M.clock; if (run.M.st.mend) { const h = healRun(run, CFG.STEP.mend); if (h > 0.5) emit(W, 'heal', { n: h }); }
   if (j) { j.back = true; j.t = 0; j.T = 0.42; j.x0 = j.x; j.y0 = j.y; j.s0 = j.s; emit(W, 'parry', { id: j.own || 0, junk: j.id, p: [j.x, j.y, j.s] }); }
   else if (z) { const p = midOf(z); emit(W, 'parry', { id: z.id, junk: 0, p });
     if (z.d.boss) { z.rush = false; hurt(W, z, CFG.PARRY_BOSS * powOf(run), 'torso', { blast: true, quiet: true, how: 'reflect', p }); if (z.state !== 'dead') { z.state = 'back'; z.st = 0; } }
@@ -729,10 +743,10 @@ function strike(W, dmg, z, j) {
   const run = W.run, x = z ? z.x - W.px : j ? j.x0 - W.px : 0; if (W.safe > 0 || W.done || W.beast) return;
   dmg = Math.min(dmg, CFG.HIT_CAP[(z ? z.d.boss : j && j.who && FOES[j.who] && FOES[j.who].boss) ? 2 : z && z.elite ? 1 : 0] * run.maxHp);   /* один удар не снимает больше потолка: трудность — в здоровье врагов и частоте замахов */
   let blocked = false; if (W.sh && !W.jinx) { const S = W.sh; W.sh = null; W.shCd = CFG.SHIELD_CD; if (S.t <= CFG.PARRY) return reflect(W, z, j); dmg *= CFG.SHIELD_K; blocked = true; emit(W, 'block', { id: z ? z.id : 0, junk: j ? j.id : 0 }); }
-  W.safe = CFG.HURT_SAFE; if (!W.jinx) { if (W.dodge > 0) { W.dodge--; emit(W, 'dodge', { x }); return; } if (W.shield) { W.shield = false; emit(W, 'ward', { x }); return; } } W.jinx = false;
+  W.safe = CFG.HURT_SAFE * (run.M.st.safe ? CFG.STEP.safe : 1); if (!W.jinx) { if (W.dodge > 0) { W.dodge--; emit(W, 'dodge', { x }); return; } if (W.shield) { W.shield = false; emit(W, 'ward', { x }); return; } } W.jinx = false;
   run.hp -= dmg; if (z && run.M.ember && z.state !== 'dead') ignite(W, z, 1, run.M.ember * powOf(run)); if (z && run.M.bolt) arc(W, [W.px, W.fy + CFG.EYE + 0.2, W.base + 0.2], [z, ...nearest(W, [z.x, 0, z.s], 2, 4.5, [z.id])].filter(hittable), run.M.bolt * powOf(run));
   if (run.hp <= 0 && run.second) { run.second = false; run.hp = run.maxHp * run.M.second; W.safe = 3; for (const o of alive(W)) hurt(W, o, 60 * powOf(run), 'torso', { blast: true, push: 3, d: [0, 0.3, 1] }); emit(W, 'revive', {}); return; }
-  run.hp = Math.max(0, run.hp); emit(W, 'hurt', { id: z ? z.id : 0, hp: run.hp, dmg, x }); if (run.hp <= 0) { run.killer = { kind: z ? z.type : j ? j.who || null : null, how: j ? 'shot' : 'melee', n: closeN(W, 5), block: blocked, off: !!(z && Math.abs(angles(W, z.x, z.fy + z.d.h * 0.6, z.s)[0] - W.aim.yaw * CFG.CAM_K) > CFG.VIEW) }; W.done = 'lose'; run.over = 'lose'; emit(W, 'lose', { killer: run.killer }); }   /* кто погасил: вид врага (у снаряда — кто бросил), чем, сколько врагов было ближе 5 м, стоял ли щит (поднят рано), бил ли из-за края кадра */
+  run.hp = Math.max(0, run.hp); emit(W, 'hurt', { id: z ? z.id : 0, hp: run.hp, dmg, x }); if (run.hp <= 0) { run.killer = { kind: z ? z.type : j ? j.who || null : null, how: j ? 'shot' : 'melee', n: closeN(W, 5), block: blocked, off: !!(z && Math.abs(angles(W, z.x, z.fy + z.d.h * 0.6, z.s)[0] - W.aim.yaw * CFG.CAM_K) > CFG.VIEW) }; run.bossLeft = W.mode === 'boss' && W.boss && W.boss.state !== 'dead' ? clampN(W.boss.hp / W.boss.hp0, 0, 1) : null; W.done = 'lose'; run.over = 'lose'; emit(W, 'lose', { killer: run.killer, bossLeft: run.bossLeft }); }   /* кто погасил: вид врага (у снаряда — кто бросил), чем, сколько врагов было ближе 5 м, стоял ли щит (поднят рано), бил ли из-за края кадра */
 }
 
 // ---------- Росчерк и страж ----------
@@ -753,7 +767,7 @@ function beastStep(W, dt) {
   const B = W.beast; if (!B) return; B.t += dt; const u = Math.min(1, B.t / B.T), run = W.run; B.s = B.s0 + B.far * (u * u * 0.35 + u * 0.65); B.x += (pathX(W.P, B.s) - B.x) * Math.min(1, dt * 5);
   for (const z of alive(W)) if (z.s < B.s + 0.5 && !B.hit.has(z.id)) { B.hit.add(z.id); hurt(W, z, z.d.boss ? FX.guard * powOf(run) * B.pow * FX.guardBoss : FX.guard * powOf(run) * B.pow, 'torso', { p: chestOf(W, z), d: [0, 0.4, 1], blast: true, word: 'guard', how: 'guard', v: [0, 4, 9] }); if (z.state !== 'dead' && !heavy(z) && !z.d.tough && standing(z)) { toss(W, z, [(z.x - B.x) * 2.5, 4.5, 7.5 * B.pow]); z.how = 'guard'; } }
   for (const j of W.junk) if (!j.dead && j.s < B.s + 0.5) { j.dead = true; emit(W, 'junkbreak', { id: j.id, p: [j.x, j.y, j.s] }); }
-  if (u >= 1) { const back = has(run, 'double') && !B.again; W.beast = null; if (back) runBeast(W, B.pow * FX.double, true); }
+  if (u >= 1) { const back = (has(run, 'double') || run.M.st.twice) && !B.again; W.beast = null; if (back) runBeast(W, B.pow * FX.double, true); }
 }
 
 // ---------- Прицел и палец ----------
@@ -820,14 +834,14 @@ function stepFoe(W, z, dt) {
   if (z.push > 0.01) { const p = Math.min(z.push, dt * 9 * z.push + 0.002); z.s += p; z.push -= p; }
   if (z.ice > 0) { if (!d.boss) { z.st -= dt; if (d.fly && z.y > 0.2) z.y = Math.max(0.2, z.y - dt * 3); return; } dt *= 0.45; }
   if (z.stun > 0) { z.stun -= dt; z.st -= dt; return; }
-  const dist = z.s - W.base, fence = z.low ? CFG.LOW : (d.near || CFG.FENCE) + (d.boss ? 0.9 : 0), reach = fence + CFG.REACH - (d.boss ? 0.2 : 0);
+  const side = W.mode === 'boss' && !d.boss, dist = z.s - W.base, fence = (z.low ? CFG.LOW : (d.near || CFG.FENCE) + (d.boss ? 0.9 : 0)) + (side ? CFG.SIDE[2] : 0), reach = fence + CFG.REACH - (d.boss ? 0.2 : 0);   /* свита босса держится по бокам: середина с боссом и его снарядом открыта */
   if (z.state === 'window') { if (z.st > z.enter) { const u = z.st - z.enter, side = Math.sign(z.x) || 1; z.y = Math.max(0, z.y0 + 0.9 * u - 7.5 * u * u); if (u < 0.75) z.x -= side * 2.3 * dt; if (z.y <= 0) { z.y = 0; z.state = 'land'; z.st = 0; emit(W, 'land', { id: z.id }); } } return; }   // вылезает из портрета и спрыгивает
   if (z.state === 'land') { if (z.st > 0.45) { z.state = 'walk'; z.st = 0; } return; }
   if (z.state === 'hop') { const u = Math.min(1, z.st / 0.55); z.x = z.hx + (z.tx - z.hx) * hopK(0.56, 0.78, u); z.s = z.hs + (z.ts - z.hs) * hopK(0.20, 0.62, u); z.y = 1.1 * 4 * u * (1 - u); if (u >= 1) { z.y = 0; z.state = 'walk'; z.st = 0; z.hop = 0.75; emit(W, 'land', { id: z.id, heavy: true }); } return; }
   if (z.state === 'strike') { const wT = z.wT || d.wind; if (z.rush && !z.did) { const to = W.base + fence; if (z.s > to) z.s = Math.max(to, z.s - (z.s - to) * Math.min(1, dt / Math.max(dt, wT - z.st - 0.1))); }   // бросок босса: за время замаха долетает до героя
     if (!z.did && z.st >= wT) { z.did = true; if (z.s - W.base < reach + 0.5) strike(W, z.dmg * (z.lesson ? 0.25 : z.rush ? CFG.RUSH[1] : 1), z); if (z.state !== 'strike') return; } if (z.st > wT + 0.55) { z.state = d.boss ? 'back' : 'ready'; z.st = 0; z.rush = false; z.wT = 0; } return; }
   if (z.state === 'back') { const u = z.st / 1.5; if (dist < 8.5) z.s += 6 * dt * Math.max(0, 1 - u * 0.6); if (u >= 1) { z.state = 'walk'; z.st = 0; } return; }   // босс ударил и отплыл: бой дышит, в упор не запирает
-  if (z.state === 'ready') { if (dist > reach + 0.35 || Math.abs(z.x - W.px) > (d.boss ? 1.3 : 0.95)) { z.state = 'walk'; z.st = 0; } else if ((z.st > (d.again - d.wind) / (d.boss ? 1 : W.H.tm) || (!d.boss && W.pair && W.pair.id !== z.id && W.t >= W.pair.t && z.st > 0.15)) && !W.beast && !W.duel) { const second = !d.boss && !!W.pair && W.pair.id !== z.id && W.t >= W.pair.t; z.state = 'strike'; z.st = 0; z.did = false; z.wT = 0; z.rush = false; if (run.learn.parry && !z.lesson && !d.boss && W.mode === 'walk' && (run.tries.parry || 0) < 6 && !W.z.some((q) => q.lesson && hittable(q)) && !W.q.some((q) => q.lesson)) { z.lesson = 'parry'; z.ctx = true; run.tries.parry = (run.tries.parry || 0) + 1; }   /* урок отражения не пропадает: ждёт первого замаха любого ближнего врага */ if (!d.boss) W.pair = !second && !z.lesson && W.rnd() < CFG.PAIR[2] * (W.H.tm - 1) ? { id: z.id, t: W.t + CFG.PAIR[0] + W.rnd() * (CFG.PAIR[1] - CFG.PAIR[0]) } : null;   /* пара: второй у ограды замахнётся следом */ emit(W, 'windup', { id: z.id, zid: z.id, time: d.wind, second }); if (has(run, 'glass') && W.slowCd <= 0) { W.slow = FX.slowT; W.slowCd = FX.slowCd; emit(W, 'slowmo', {}); } } return; }
+  if (z.state === 'ready') { if (dist > reach + 0.35 || Math.abs(z.x - W.px) > (d.boss ? 1.3 : side ? CFG.SIDE[1] : 0.95)) { z.state = 'walk'; z.st = 0; } else if ((z.st > (d.again - d.wind) / (d.boss ? 1 : W.H.tm) || (!d.boss && W.pair && W.pair.id !== z.id && W.t >= W.pair.t && z.st > 0.15)) && !W.beast && !W.duel && !W.z.some((q) => q !== z && q.d.tough && q.state === 'strike' && !q.did)) { const second = !d.boss && !!W.pair && W.pair.id !== z.id && W.t >= W.pair.t; z.state = 'strike'; z.st = 0; z.did = false; z.wT = 0; z.rush = false; if (run.learn.parry && !z.lesson && !d.boss && W.mode === 'walk' && (run.tries.parry || 0) < 6 && !W.z.some((q) => q.lesson && hittable(q)) && !W.q.some((q) => q.lesson)) { z.lesson = 'parry'; z.ctx = true; run.tries.parry = (run.tries.parry || 0) + 1; }   /* урок отражения не пропадает: ждёт первого замаха любого ближнего врага */ if (!d.boss) W.pair = !second && !z.lesson && !d.tough && W.rnd() < CFG.PAIR[2] * (W.H.tm - 1) ? { id: z.id, t: W.t + CFG.PAIR[0] + W.rnd() * (CFG.PAIR[1] - CFG.PAIR[0]) } : null;   /* пара: второй у ограды замахнётся следом */ emit(W, 'windup', { id: z.id, zid: z.id, time: d.wind, second }); if ((has(run, 'glass') || run.M.st.slow) && W.slowCd <= 0) { W.slow = FX.slowT; W.slowCd = FX.slowCd; emit(W, 'slowmo', {}); } } return; }
   if (d.boss) { if (stepBoss(W, z, dt, dist)) return; }
   else if (d.shoot) {                       // бьёт издалека: встал, замахнулся, бросил — снаряд можно отбить или схватить взмахом
     if (z.state === 'wind') { if (z.st >= d.shoot[4]) { z.state = 'throw'; z.st = 0; z.shootT = d.shoot[3] * (0.85 + W.rnd() * 0.4); shoot(W, z, d.shoot[0], d.shoot[5], d.shoot[6] * z.dmg / d.dmg, 20); } return; }
@@ -843,6 +857,7 @@ function stepFoe(W, z, dt) {
   if (T && !d.fly && Math.abs(z.s - T.s) < FX.thornR) { v *= 1 - FX.thornSlow * T.n; hurt(W, z, FX.thornDps * T.n * powOf(run) * dt * (d.boss ? 0.5 : 1), 'torso', { burn: true, blast: true, how: 'word' }); if (z.state === 'dead') return; }
   if (d.weave && dist > 4 && !rg) want += Math.sin(z.st * 2.6 + z.ph) * d.weave; if (d.fly) { const hy = dist < 3.5 ? 1.35 : z.hy || 1.3; z.y += (hy + 0.14 * Math.sin(z.age * 5 + z.ph) - z.y) * Math.min(1, dt * 2.6); }
   if (!d.fly && z.age > 1.5 && dist > 3) for (const q of P.near[clampN(Math.floor(z.s), 0, P.near.length - 1)]) { const bx = q[0], bs = q[1], br = q[2]; if (z.s > bs - br - 0.3 && z.s < bs + br + 3 && Math.abs(want - bx) < br + d.r + 0.2) want = bx + (Math.sign(pathX(P, bs) - bx) || 1) * (br + d.r + 0.35); }
+  if (side && !d.fly) { const sd = z.sd || (z.sd = (z.slot >= 0 ? CFG.SLOTS[z.slot] : z.x - W.px) >= 0 ? 1 : -1); want = clampN(W.px + sd * Math.max(CFG.SIDE[0], Math.abs(want - W.px)), wl[1] + d.r + 0.4, wl[2] - d.r - 0.4); }
   const vh = inVoid(W, want, z.s); if (vh) want = vh.x - vh.side * (d.r + 0.5);   // по своей воле за край не ходят
   let ax = clampN((want - z.x) * 1.6, -v * 0.85 - 0.3, v * 0.85 + 0.3); const off = Math.abs(want - z.x); if (dist < 5.5 && off > 0.9 && z.slot >= 0) v *= Math.max(0.12, 1 - (off - 0.9) * 0.6);   // сбоку сперва выходит на линию
   for (const o of W.z) { if (o === z || !standing(o)) continue; const ex = z.x - o.x, es = z.s - o.s, m = ex * ex + es * es, R = d.r + o.d.r + 0.16; if (m < R * R && m > 1e-5) { const q = (R - Math.sqrt(m)) / R; ax += Math.sign(ex || z.ph - 3) * q * 1.6; if (es > 0) v *= 1 - 0.6 * q; } }
@@ -879,9 +894,9 @@ function duelStep(W, dt) {
 const unsent = (run) => Math.max(0, run.sparks - run.sent);
 // Награда за дверью приходит в конце участка: книга, вещь или искры. Зелье и сделка — сразу за дверью, череп — элитой на пути
 // Награда двери. Страница и монеты — на первом шаге за дверью (end = false); вещь лежит в сундуке за дверью, а не разбил его — отдаётся в конце участка (end = true)
-function legReward(W, end) { const run = W.run, p = run.path; if (!p || !p.sign || p.paid) return; if (p.sign === 'chest' && !end) return; p.paid = true; const k = p.k || 1; if (p.sign === 'book') { run.picks += k; if (p.mod) run.rareNext = run.rareNext || 'rare'; } else if (p.sign === 'chest') { findItem(W, p.mod || k > 1 ? 'elite' : 'door', null); if (k > 1) earn(W, CFG.PAY_COINS * payOf(run.n)); } else if (p.sign === 'coins') earn(W, CFG.PAY_COINS * payOf(run.n) * (p.mod ? 1.5 : 1) * k); else if (p.sign === 'skull' && k > 1) run.picks++; else return; emit(W, 'reward', { what: p.sign, x: k }); }
+function legReward(W, end) { const run = W.run, p = run.path; if (!p || !p.sign || p.paid) return; p.paid = true; const k = p.k || 1; if (p.sign === 'book') { run.picks += k; if (p.mod) run.rareNext = run.rareNext || 'rare'; } else if (p.sign === 'chest') { findItem(W, p.mod || k > 1 ? 'elite' : 'door', end ? null : { x: W.px, fy: W.fy, s: W.base + 2 }); if (k > 1) earn(W, CFG.PAY_COINS * payOf(run.n)); } else if (p.sign === 'coins') earn(W, CFG.PAY_COINS * payOf(run.n) * (p.mod ? 1.5 : 1) * k); else if (p.sign === 'skull' && k > 1) run.picks++; else return; emit(W, 'reward', { what: p.sign, x: k }); }
 function reachStop(W) {
-  const run = W.run, r = rngOf(run, 91), P = W.P; W.mode = 'stop'; W.v = 0; W.grab = null; W.sh = null; legReward(W, true); if (run.meta.runs >= 2 && !run.meta.own.robe_pupil) findItem(W, 'owl', null);   /* вторая вещь обещана к третьему походу: сова приносит мантию на первый же привал */ run.points += CFG.STOP_POINT; const heal = healRun(run, CFG.STOP_HEAL + run.M.brew), gifts = [pickOf(GIFTS, r)]; gifts.forEach((g) => gain(W, g, CFG.PAY_GIFT / CFG.PAY_CHEST)); run.leg++; run.at = W.base; run.via = null; const sent = Math.round(unsent(run)); run.sent = run.sparks;
+  const run = W.run, r = rngOf(run, 91), P = W.P; W.mode = 'stop'; W.v = 0; W.grab = null; W.sh = null; legReward(W, true); if (run.meta.runs >= 2 && !run.meta.own.robe_pupil) findItem(W, 'owl', null); if (run.n0 > 0 && run.n === run.n0 && !run.leg && !run.far) { run.far = true; earn(W, CFG.SKIP_GIFT[0] * payOf(run.n)); if (W.rnd() < CFG.SKIP_GIFT[1] * run.n0) findItem(W, 'owl', null); }   /* начал не из замка: сова несёт посылку за пройденные места — искры и, если повезёт, вещь */   /* вторая вещь обещана к третьему походу: сова приносит мантию на первый же привал */ run.points += CFG.STOP_POINT; const heal = healRun(run, CFG.STOP_HEAL + run.M.brew), gifts = [pickOf(GIFTS, r)]; if (run.M.st.gift) gifts.push(pickOf(GIFTS.filter((g) => g !== gifts[0]), r)); gifts.forEach((g) => gain(W, g, CFG.PAY_GIFT / CFG.PAY_CHEST)); run.leg++; run.at = W.base; run.via = null; const sent = Math.round(unsent(run)); run.sent = run.sparks;
   run.doors = doorsOf(run, P); run.atDoor = true; W.stop = stopOf(W, heal, gifts, sent); const doors = W.stop.doors; emit(W, 'stop', { i: run.leg - 1, heal, gifts, sent, doors });   /* двери решены один раз и лежат в run: «Продолжить» у дверей покажет те же */
   if (Object.keys(run.meta.own).length <= 2) findItem(W, 'owl', null);   // первая настоящая вещь обещана до первого привала: не нашёл в сундуке — принесла сова
 }
@@ -941,7 +956,7 @@ function lessonStep(W) {
 }
 function learned(W, kind) { if (!W.run.learn[kind]) return; W.run.learn[kind] = false; emit(W, 'learned', { kind }); }
 function lessonEnd(W, z) { const k = z.lesson, run = W.run; if (!k || !run.learn[k]) return; const n = run.tries[k] = (run.tries[k] || 0) + 1; if (n >= 3) return;   // три попытки — и идём дальше; урок вернётся в следующем походе
-  if (z.ctx) return;   /* урок шёл на обычном враге: новую мантию не зовём */ W.q.push({ t: W.t + 1.3, type: 'walker', sp: ahead(W, 'walker'), g: { id: -1, hp: 1, v: 1, dmg: 1 }, lesson: k }); W.q.sort((a, b) => a.t - b.t); }
+  if (z.ctx || k === 'parry') return;   /* урок шёл на обычном враге или мантия отражения погибла: новую не зовём, урок перейдёт на ближайший обычный замах */ W.q.push({ t: W.t + 1.3, type: 'walker', sp: ahead(W, 'walker'), g: { id: -1, hp: 1, v: 1, dmg: 1 }, lesson: k }); W.q.sort((a, b) => a.t - b.t); }
 
 // Герой успел пройти место выхода: чудовище выйдет из следующего впереди
 function ahead(W, type) { const d = FOES[type], a = W.P.spawns.filter((q) => q.s > W.base + 9 && q.s < W.base + 24 && q.s < W.gate - 1 && (q.y < 1 || d.weave || d.fly)); return a.length ? a[Math.floor(W.rnd() * a.length)] : { s: Math.min(W.base + 20, W.gate - 1.5), x: pathX(W.P, W.base + 20), y: 0, kind: 'far' }; }
@@ -971,7 +986,8 @@ function step(W) {
   else { W.stood += dt; if (was > 0) { emit(W, 'halt', {}); const n = has(run, 'thorns'); if (n) { W.thorn = { s: W.base + 2.5, x: W.px, t: FX.thornT, n }; emit(W, 'thorn', {}); } } } if (was === 0 && W.v > 0) emit(W, 'go', {}); if (W.thorn && ((W.thorn.t -= dt) <= 0 || W.thorn.s < W.base)) W.thorn = null;
   if (W.mode === 'walk') {
     const tutor = W.z.some((z) => z.lesson && !z.ctx && hittable(z)) || W.q.some((q) => q.lesson);   // уроки идут по одному, и встреча ждёт, пока урок не кончится
-    for (const g of W.groups) if (!g.done && W.base >= g.at && !W.open && !tutor) { g.done = true; g.t0 = W.t; const wait = g.q.some((q) => q.sp.kind !== 'far') ? CFG.WARN : 0; for (const q of g.q) { W.q.push({ t: W.t + q.t + (q.sp.kind === 'far' ? 0 : wait), type: q.type, sp: q.sp, g, elite: q.elite, lesson: g.lesson, warned: false }); g.last = Math.max(g.last, W.t + q.t + wait); } W.q.sort((a, b) => a.t - b.t); emit(W, 'group', { theme: g.theme, n: g.n }); if (g.lesson) break; }
+    W.idle = live.length || W.q.length || W.open ? 0 : (W.idle || 0) + real; if (W.idle > CFG.GAP_T) { const g = W.groups.find((q) => !q.done); if (g && !g.lesson && g.at > W.base) { g.at = W.base; g.pull = true; } }   /* пауза без врагов не дольше 4 с: следующая встреча не ждёт своей метки */
+    for (const g of W.groups) if (!g.done && W.base >= g.at && !W.open && !tutor) { g.done = true; g.t0 = W.t; if (g.pull) for (const q of g.q) q.sp = ahead(W, q.type); const wait = g.q.some((q) => q.sp.kind !== 'far') ? CFG.WARN : 0; for (const q of g.q) { W.q.push({ t: W.t + q.t + (q.sp.kind === 'far' ? 0 : wait), type: q.type, sp: q.sp, g, elite: q.elite, lesson: g.lesson, warned: false }); g.last = Math.max(g.last, W.t + q.t + wait); } W.q.sort((a, b) => a.t - b.t); emit(W, 'group', { theme: g.theme, n: g.n, chase: !!g.chase }); if (g.lesson) break; }
     const st = P.stops[run.leg]; if (st !== undefined && W.base >= st && !live.length && !W.q.length) { reachStop(W); return; } if (st !== undefined && W.base >= st) { W.base = st; W.v = 0; }
     if (!W.open && run.leg >= P.stops.length && W.base >= P.boss && !live.length && !W.q.length) startBoss(W); if (W.open && W.base >= P.exit) { W.done = 'exit'; emit(W, 'exit', {}); return; }
   } else if (W.mode === 'boss') { W.bossT += dt; if ((W.propT -= dt) <= 0 && W.boss && W.boss.state !== 'entry') { W.propT = CFG.BOSS_PROP[1]; const k = W.props.filter((p) => !p.dead && !p.state && p.kind !== 'key' && p.s > W.base + 2.5 && p.s < W.base + 12).length; if (k < CFG.BOSS_PROP[0]) { const s = W.base + 4 + W.rnd() * 5, w = wallAt(P, s), side = W.rnd() < 0.5 ? -1 : 1, x = clampN(pathX(P, s) + side * (1.6 + W.rnd() * 1.2), w[1] + 0.8, w[2] - 0.8), kind = ['books', 'trunk', 'pumpkin', 'armor'][Math.floor(W.rnd() * 4)]; if (!inVoid(W, x, s)) { const p = propAt(W, kind, x, s, 0); W.props.push(p); emit(W, 'drop', { id: p.id, kind, p: [x, p.y, s] }); } } } }   // в зале босса всегда есть что швырять: предмет подлетает, как только их меньше двух
@@ -1033,7 +1049,7 @@ function refit(W) { const a = W.gun.mag; W.gun = gunStats(W.run); if (W.gun.mag 
 function nextPlace(run) { run.n++; run.leg = 0; run.at = 0; run.path = null; run.via = null; run.after = false; run.atDoor = false; run.doors = null; run.on++; run.four = run.M.four; return createPlace(run); }
 
 // ---------- Итог похода и гостиная ----------
-const freshSave = () => ({ v: 3, house: null, sparks: 0, points: 0, gear: {}, less: {}, own: { wand_stick: 1, robe_rags: 1 }, wear: { ...RAGS }, fresh: {}, best: 0, passed: 0, opened: {}, runs: 0, run: null, mute: false, sway: true, all: false, tips: {} });
+const freshSave = () => ({ v: 3, house: null, sparks: 0, points: 0, gear: {}, less: {}, own: { wand_stick: 1, robe_rags: 1 }, wear: { ...RAGS }, fresh: {}, best: 0, passed: 0, opened: {}, runs: 0, run: null, mute: false, sway: true, all: false, tips: {}, boss: {} });
 // Перевод сохранений первой и второй версии: искры, очки, уровни мест и открытое остаются; вещи — рванина, как у всех
 function migrate(old) {
   const s = freshSave(); if (!old || typeof old !== 'object') return s; if (old.v >= 2) { const o = { ...s, ...old, v: 3, run: old.v === 3 ? old.run : null }; o.own = { ...s.own, ...(old.own || {}) }; o.wear = { ...(old.wear || s.wear) }; o.fresh = old.fresh || {}; return o; }
@@ -1043,9 +1059,10 @@ function migrate(old) {
 const metaOf = (s, n) => ({ house: s.house || 'dragon', gear: { ...s.gear }, less: { ...s.less }, own: { ...s.own }, wear: { ...s.wear }, best: s.best, opened: { ...s.opened }, all: s.all, runs: s.runs, learn: { side: !s.tips.l_side, combo: !s.tips.l_combo, parry: !s.tips.l_parry }, n: clampN(n | 0, 0, s.passed) });
 // Поход кончился: смерть отбирает половину искр, не отправленных совой; «Домой» после босса — всё с собой
 function bank(s, run) {
-  const lose = run.over === 'lose', m = Math.floor(run.dist), was = s.best, lost = lose ? Math.round(unsent(run) * CFG.LOSE_K) : 0, sparks = Math.max(0, Math.round(run.sparks) - lost); keep(s, run);
+  const lose = run.over === 'lose', m = Math.floor(run.dist), was = s.best, lost = lose ? Math.round(unsent(run) * (run.M.st && run.M.st.keep ? CFG.STEP.keep : CFG.LOSE_K)) : 0, sparks = Math.max(0, Math.round(run.sparks) - lost); keep(s, run);
   if (!s.runs && run.points < 1) run.points = 1;   /* за первый поход очков на первый урок хватает всегда */
-  const got = { m, was, record: m > was, killer: lose ? run.killer || null : null, sparks, lost, points: run.points, places: run.places, found: run.found.slice(), best: run.best, kills: run.kills, flung: run.flung, opened: CARD_ORDER.filter((id) => CARDS[id].m && CARDS[id].m > was && CARDS[id].m <= m && !s.opened[id]) };
+  const B = s.boss || (s.boss = {}), bn = run.n % 3, bossLeft = lose && run.bossLeft !== undefined && run.bossLeft !== null ? run.bossLeft : null, bossPrev = bossLeft !== null && B[bn] !== undefined ? B[bn] : null; if (bossLeft !== null) B[bn] = bossLeft;   /* погас у босса: доля его здоровья сейчас и в прошлый раз */
+  const got = { m, was, record: m > was, killer: lose ? run.killer || null : null, bossLeft, bossPrev, sparks, lost, points: run.points, places: run.places, found: run.found.slice(), best: run.best, kills: run.kills, flung: run.flung, opened: CARD_ORDER.filter((id) => CARDS[id].m && CARDS[id].m > was && CARDS[id].m <= m && !s.opened[id]) };
   s.sparks += sparks; s.points += run.points; s.best = Math.max(was, m); s.passed = Math.max(s.passed, run.n0 + run.places); s.runs++; s.run = null; return got;
 }
 const canGear = (s, id) => { const l = gearOf(s, id); return !!wornOf(s, id) && l < gearCap(s.passed) && s.sparks >= gearPrice(l); }, canLesson = (s, id) => { const r = lessonOf(s, id); return r < 3 && s.points >= LESSON_PRICE[r]; };
@@ -1126,7 +1143,7 @@ const WISE = { ignis: 8, glacies: 8, fulmen: 9, ventus: 7, levo: 8, cometa: 9, f
 function botPick(run, how, r) { while (run.picks > 0) { const o = how === 'plain' ? offer(run).filter((k) => !pageOf(k).word) : offer(run); if (!o.length) { run.picks = 0; break; } const low = run.hp < run.maxHp * 0.4, w = (k) => (k === 'potion' && low ? 9.5 : WISE[pageOf(k).word || k] + (pageOf(k).word && has(run, pageOf(k).word) ? 0.5 : 0)); take(run, how === 'rand' ? pickOf(o, r) : o.slice().sort((a, b) => w(b) - w(a))[0]); } }
 // Один поход бота. opt: meta — снимок гостиной, force — стартовые страницы, build, places — не дальше стольких мест, maxT — предел времени, с; on(e, W) — слушатель событий
 function botRun(name, seed, opt) {
-  const o = opt || {}, run = createRun(seed, o.meta), r = mulberry32(seed * 77 + 3), bot = makeBot(name, seed), log = [], wise = (o.build || BOTS[name].build) !== 'rand'; for (const id of o.force || []) if (canTake(run, id)) give(run, id); let W = createPlace(run), t0 = 0, held = 0, held0 = 0, idle = 0; const T = o.maxT || 3600, how = o.build || BOTS[name].build || 'wise', st = { parry: 0, block: 0, hurt: 0, fling: 0, whiff: 0, duel: [0, 0], how: {} };
+  const o = opt || {}, run = createRun(seed, o.meta), r = mulberry32(seed * 77 + 3), bot = makeBot(name, seed), log = [], wise = (o.build || BOTS[name].build) !== 'rand'; for (const id of o.force || []) if (canTake(run, id)) give(run, id); let W = createPlace(run), t0 = 0, held = 0, held0 = 0, idle = 0, gap = 0, gapT = 0; const T = o.maxT || 3600, how = o.build || BOTS[name].build || 'wise', st = { parry: 0, block: 0, hurt: 0, fling: 0, whiff: 0, duel: [0, 0], how: {} };
   const SIGN_W = { book: 6, chest: 6.5, potion: 2, coins: 4, skull: 4, portrait: 5 };
   while (!run.over && run.time < T) {
     if (run.picks > 0 && canBook(W)) { botPick(run, how, r); refit(W); W.bookAt = W.t; }
@@ -1134,12 +1151,13 @@ function botRun(name, seed, opt) {
     else if (W.deal) { const D = W.deal; answerDeal(W, wise ? (D.kind === 'blood' ? run.hp > run.maxHp * 0.6 : D.kind === 'oath' ? run.maxHp > 80 : D.kind === 'swap' || D.kind === 'toll') : r() < 0.5); }
     else if (W.mode === 'stop' && W.stop && W.stop.open === undefined) { const D = W.stop.doors, w = (d) => SIGN_W[d.sign] + (d.sign === 'potion' && run.hp < run.maxHp * 0.5 ? 6 : 0) + (d.sign === 'skull' && run.hp < run.maxHp * 0.6 ? -3 : 0) + (d.mod && run.hp < run.maxHp * 0.5 ? -2 : d.mod ? 0.5 : 0); openDoor(W, wise ? D.indexOf(D.slice().sort((a, b) => w(b) - w(a))[0]) : Math.floor(r() * D.length)); }
     const d0 = run.dist, k0 = run.kills, bh = W.boss ? W.boss.hp : 0; bot(W); step(W); idle = run.dist > d0 || run.kills > k0 || W.card || W.deal || (W.boss && W.boss.hp < bh) ? 0 : idle + 1;   /* долгий бой с боссом — не зависание, пока он теряет здоровье */
+    if (W.mode !== 'walk' || W.open || W.card || W.deal || W.done || alive(W).length) gapT = 0; else gap = Math.max(gap, (gapT += CFG.DT));   /* самая долгая пауза без врагов на дороге (после босса путь к выходу не в счёт) */
     for (const e of W.ev) { if (e.k === 'level' && o.levels) o.levels.push(run.time); else if (e.k === 'kill') st.how[e.how] = (st.how[e.how] || 0) + 1; else if (e.k === 'parry') st.parry++; else if (e.k === 'block') st.block++; else if (e.k === 'hurt') st.hurt++; else if (e.k === 'fling') st.fling++; else if (e.k === 'whiff' || e.k === 'heavy') st.whiff++; else if (e.k === 'duelend') st.duel[e.win ? 0 : 1]++; if (o.on) o.on(e, W); } W.ev.length = 0;
     for (const g of W.groups) if (g.done && g.left > 0 && W.mode === 'walk' && busy(W, g)) held = Math.max(held, W.t - g.t0);
     if (W.done === 'exit') { log.push({ place: W.place, n: run.n, t: run.time - t0, hp: Math.round(run.hp), lvl: run.lvl, held: Math.max(held, held0) }); t0 = run.time; held0 = Math.max(held0, held); if (run.places >= (o.places || 1e9)) { run.over = 'win'; break; } W = nextPlace(run); held = 0; }
     if (idle > 60 * 120) { run.over = 'stuck'; break; }   // две минуты ни шага, ни убийства: зависло
   }
-  if (!run.over) run.over = 'time'; return { run, W, log, m: run.dist, held: Math.max(held, held0), st };
+  if (!run.over) run.over = 'time'; return { run, W, log, m: run.dist, held: Math.max(held, held0), st, gap };
 }
 // Карьера: походы подряд с тратами. Бот надевает самое редкое, качает самое дешёвое из доступного, уроки — по кругу
 function spend(s, r) {
@@ -1148,7 +1166,7 @@ function spend(s, r) {
 }
 function career(name, seed, runs, opt) {
   const s = freshSave(), r = mulberry32(seed * 131 + 9), out = [], o = opt || {}; s.house = o.house || pickOf(HOUSE_ORDER, r);
-  for (let i = 0; i < runs; i++) { const q = botRun(name, seed * 1000 + i, { ...o, meta: metaOf(s, 0) }), got = bank(s, q.run); out.push({ m: got.m, places: q.run.places, sparks: got.sparks, lost: got.lost, points: got.points, t: q.run.time, lvl: q.run.lvl, over: q.run.over, kills: q.run.kills, flung: q.run.flung, found: got.found.length, items: Object.keys(s.own).length, gear: GEAR_ORDER.reduce((n, id) => n + gearOf(s, id), 0), held: q.held }); if (!o.still) spend(s, r); }
+  for (let i = 0; i < runs; i++) { const q = botRun(name, seed * 1000 + i, { ...o, meta: metaOf(s, Math.min(s.passed, o.top === undefined ? 2 : o.top)) }), got = bank(s, q.run);   /* поход начинается с самого дальнего открытого места */ out.push({ m: got.m, places: q.run.places, sparks: got.sparks, lost: got.lost, points: got.points, t: q.run.time, lvl: q.run.lvl, over: q.run.over, kills: q.run.kills, flung: q.run.flung, found: got.found.length, items: Object.keys(s.own).length, gear: GEAR_ORDER.reduce((n, id) => n + gearOf(s, id), 0), held: q.held }); if (!o.still) spend(s, r); }
   return { s, out };
 }
 /* КОНЕЦ ЯДРА */
