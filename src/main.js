@@ -9,6 +9,7 @@ const UI_CFG = {
   AIM_EDGE: 0.66,          // дальше этой доли полукадра прицел от середины не уходит
   BOB: [0.014, 0.017],     // подъём головы за шаг: a + b·v, м
   SWAY: 0.021,             // качание вбок, м
+  BOSS_ZOOM: 0.18,         // бой с боссом: обзор уже на эту долю
   RUSH: [4, 0.35],         // спешка по пустой дороге: угол обзора шире на столько градусов, рука ниже на долю
   ROLL: 0.0145,            // крен горизонта, рад (0,83°)
   EYE_MAX: 0.14, EYE_LEAD: 0.10, // взгляд провожает брошенного: не дальше (рад) и с каким упреждением, с
@@ -18,12 +19,17 @@ const UI_CFG = {
   OWL_IN: 0.62,            // привал: сова не дальше этой доли полукадра от середины
   LOSE_LOOK: 0.55,         // из них взгляд на того, кто погасил; потом падение и темнота
   SAVE: 'hollow-spire.v2', OLD: 'hollow-spire.v1',
-  PLACES: 3,               // сколько мест открыто в этой сборке; дальше — победа
+  PLACES: 99,              // сколько мест подряд можно пройти: три места — курс, дальше они же на следующем курсе
 };
 const $ = (s, r = document) => r.querySelector(s), log = (type, data) => console.log('[game] ' + JSON.stringify({ t: Math.round(performance.now()), type, ...data })), pic = (id, c = '') => `<img class="pic ${c}" src="assets/ico/${id}.webp" alt="" draggable="false">`, cpic = (k) => { const w = k.split(':')[0]; return WORDS[w] ? 'w_' + w : w; };
 // Пройденные ночи старой игры засчитываются один раз: отметка лежит отдельно от сохранения, сброс прогресса их не возвращает
-const readSave = () => { try { const a = localStorage.getItem(UI_CFG.SAVE), old = localStorage.getItem(UI_CFG.OLD), s = migrate(JSON.parse(a || old || 'null')); if (old && !localStorage.getItem(UI_CFG.OLD + '.done')) { if (a) s.passed = Math.max(s.passed || 0, migrate(JSON.parse(old)).passed || 0); localStorage.setItem(UI_CFG.OLD + '.done', '1'); localStorage.setItem(UI_CFG.SAVE, JSON.stringify(s)); } return s; } catch (e) { return freshSave(); } };
-let save = readSave(); const store = () => { try { localStorage.setItem(UI_CFG.SAVE, JSON.stringify(save)); } catch (e) { /* приватный режим */ } };
+// Каждое чтение и каждая запись отдельно: отказ одной не стирает прочитанное. Отметка ставится только после удачной записи
+const lsGet = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } }, lsSet = (k, v) => { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } };
+const readSave = () => {
+  const get = (k) => { const t = lsGet(k); if (!t) return null; try { return migrate(JSON.parse(t)); } catch (e) { lsSet(k + '.bad', t); return null; } }, s = get(UI_CFG.SAVE), old = lsGet(UI_CFG.OLD + '.done') ? null : get(UI_CFG.OLD); if (!old) return s || freshSave();
+  const o = s || old; o.passed = Math.max(o.passed || 0, old.passed || 0); if (lsSet(UI_CFG.SAVE, JSON.stringify(o))) lsSet(UI_CFG.OLD + '.done', '1'); return o;
+};
+let save = readSave(); const store = () => lsSet(UI_CFG.SAVE, JSON.stringify(save));
 const want = save.lang || new URLSearchParams(location.search).get('lang') || (/^(ru|uk|be|kk)/i.test(navigator.language || '') ? 'ru' : 'en'), HUD = {};
 let run = null, W = null, screen = 'load', gfx = null, scale = 1, acc = 0, last = 0, frozen = false, until = 0, clock = 0, evq = [], auto = null, sel = { gear: null, less: null };
 const el = { hud: $('#hud'), dist: $('#dist b'), zone: $('#dist span'), hp: $('#hp'), hpI: $('#hp i'), hpG: $('#hp u'), hpN: $('#hp b'), xp: $('#xp i'), lv: $('#lv'), cash: $('#cash b'), cross: $('#cross'), ticks: $('.ticks'), rl: $('.rl'), am: $('#cross .am'), hm: $('.hm'), fl: $('#cross .fl'), dg: $('#cross .dg'), inc: $('#cross .in'), edge: [...document.querySelectorAll('.edge')], toast: $('#toast'), hint: $('#hint'), ui: $('#ui'), boss: $('#boss'), stage: $('#stage'), dev: $('#dev'), word: $('#word'), belt: $('#belt'), hand: $('#hand'), free: $('#free'), tags: $('#tags'), trail: $('#hand i') };
@@ -52,11 +58,13 @@ function room() {
 // ---------- Поход ----------
 // Снимок — вход в место, привал, дверь, смерть босса. Посреди участка в снимок его начала кладётся только «карман»: метры и искры не считаются дважды
 const snap = () => { save.run = JSON.parse(JSON.stringify(run)); store(); }, snapFind = () => { keep(save, run); if (W.mode === 'stop' || run.after || !save.run) return snap(); Object.assign(save.run, pocket(run)); store(); };
+// Страница взята или переброшена: на привале и на пороге, пока никто не упал, выбор сохраняется сразу. Метры, время и монеты остаются от входа, чтобы не посчитать их дважды
+const snapPick = () => { if (W.mode === 'stop' || run.after) return snap(); const q = save.run; if (!q || q.leg !== run.leg || q.n !== run.n || q.lvl !== run.lvl || q.xp !== run.xp || q.kills !== run.kills) return; const { dist, time, sparks, at } = q; snap(); Object.assign(save.run, { dist, time, sparks, at }); store(); };
 // start(зерно, место): место 0…3, пройденные открыты навсегда
 function start(seed, from = 0) { run = createRun(seed || ((Date.now() ^ (save.runs * 2654435761)) >>> 0), metaOf(save, +from || 0)); log('run', { seed: run.seed, house: save.house }); travel(placeOf(run), () => createPlace(run), true); }
 function resume() { run = save.run; log('resume', { at: run.at, n: run.n }); travel(placeOf(run), () => createPlace(run), false); }
 // Ядро строит место по его настоящим полу, ловушкам и стенам, поэтому сперва место загружается целиком. Обычно оно уже в памяти
-let trip = 0; const homePlace = () => (save.run ? placeOf(save.run) : PLACE_ORDER[clampU(save.from | 0, 0, Math.min(save.passed | 0, UI_CFG.PLACES - 1)) % 3]);
+let trip = 0; const homePlace = () => (save.run ? placeOf(save.run) : PLACE_ORDER[deep(clampU(save.from | 0, 0, save.passed | 0)) % 3]);
 function travel(id, make, title) {
   const k = ++trip, old = W && !W.room ? W.place : null, away = () => { for (const q of [...gfx.loaded]) if (q !== id && q !== 'home' && gfx.loaded.size > 2) gfx.use(id).then(() => gfx.drop(q)); }; const in_ = () => { enter(make(), title); if (W.mode === 'stop') { W.safe = 1; rest(); } away(); }; if (gfx.loaded.has(id)) return in_();
   // не загрузилось — решает игрок: повторить или домой. Сам поход не кончается и сохранённый не трогается
@@ -64,7 +72,7 @@ function travel(id, make, title) {
   show('trip'); gfx.fade = 1; toast(L[id][0], '', 99, true); after(15, () => card(L.slowWay, L.lostWayP, false)); gfx.loadPlace(id).then(() => { if (k === trip) in_(); }, () => card(L.lostWay, L.lostWayP, true));
 }
 function enter(w, title) {                    // место начинается из темноты или из белой мглы
-  gfx.use(w.place); gfx.fling.unit = L.m; gfx.year = w.lap; W = w; W.shapes = gfx.shapes; gfx.reset(); evq.length = 0; later = []; acc = 0; gfx.doorsTo(run.leg - (run.atDoor ? 1 : 0)); gfx.fade = gfx.white > 0.5 ? 0 : 1; gfx.whiteHold = false; Object.assign(cam_, { w: 0, look: 0, dead: 0, fall: 0, foe: null, lean: 0, y: 0, vy: 0, px: 0, vp: 0, r: 0, vr: 0, first: true, eye: null, ey: 0, ep: 0, v: 0, f: 0, nx: 0, nv: 0, run: 0, soft: 0 }); gfx.killer = 0; snap(); show('play'); hudAll(); paintHouse();
+  gfx.use(w.place); gfx.fling.unit = L.m; gfx.year = w.lap; W = w; W.shapes = gfx.shapes; gfx.reset(); evq.length = 0; later = []; acc = 0; gfx.doorsTo(run.leg - (run.atDoor ? 1 : 0)); gfx.fade = gfx.white > 0.5 ? 0 : 1; gfx.whiteHold = false; Object.assign(cam_, { w: 0, look: 0, dead: 0, fall: 0, foe: null, lean: 0, y: 0, vy: 0, px: 0, vp: 0, r: 0, vr: 0, first: true, eye: null, ey: 0, ep: 0, v: 0, f: 0, bs: 0, nx: 0, nv: 0, run: 0, soft: 0 }); gfx.killer = 0; snap(); show('play'); hudAll(); paintHouse();
   toast(L[W.place][0], L.course[Math.min(6, W.lap - 1)], 2.4, true); if (run.picks > 0) after(1.6, openBook);
 }
 function openBook() { if (screen !== 'play' || !run.picks || W.done || W.sign) return; setHold(W, false); book(); }
@@ -77,7 +85,7 @@ function rest() {
 // Вещь сразу твоя: в сохранении она раньше, чем сыграет сцена
 function found(next) { const c = W.card; setHold(W, false); snapFind(); find(c, (on) => { closeFind(W, on); snapFind(); paintHouse(); W.safe = Math.max(W.safe, 0.9); if (W.card) return found(next); next(); }); }
 const back = () => { show('play'); hudAll(); };
-function doorsOn() { show('play'); hudAll(); const S = W.stop; if (!S || !S.doors) return; W.aim.yaw = S.doors.reduce((a, d) => a + d.yaw, 0) / S.doors.length; W.aim.pitch = 0.05; el.tags.innerHTML = S.doors.map((d) => `<div class="tag">${doorTag(d)}</div>`).join(''); el.tags.hidden = false; log('doors', { n: S.doors.length }); }
+function doorsOn() { show('play'); hudAll(); const S = W.stop; if (!S || !S.doors) return; W.aim.yaw = S.doors.reduce((a, d) => a + d.yaw, 0) / S.doors.length; W.aim.pitch = 0.05; el.tags.innerHTML = S.doors.map((d) => `<div class="tag">${doorTag(d)}</div>`).join(''); el.tags.classList.toggle('three', S.doors.length > 2); el.tags.style.setProperty('--tw', Math.floor((el.stage.clientWidth - 26) / 3) + 'px'); el.tags.hidden = false; log('doors', { n: S.doors.length }); }
 function doorTags() {                       // таблички под знаками идут за дверьми, выбранная горит
   const S = W.stop, on = W.mode === 'stop' && S && S.doors && screen === 'play'; if (!on || S.open !== undefined) { if (!el.tags.hidden) { el.tags.hidden = true; gfx.fling.signs(null); } return; }
   const D = W.P.mark && W.P.mark.doors; if (!D) return; gfx.fling.signs(S.doors.map((d) => ({ sign: d.sign, at: D[d.door].sign })), S.aim === undefined ? -1 : S.aim);
@@ -86,7 +94,7 @@ function doorTags() {                       // таблички под знак�
 // Следующее место грузится, пока герой греется на втором привале, прошлое выгружается уже за белой мглой
 const nextId = () => (run.n + 1 < UI_CFG.PLACES ? PLACE_ORDER[(run.n + 1) % 3] : null), onStage = () => gfx.place && gfx.place.id === (W.room ? 'home' : W.place);
 const tally = (win) => ({ win, m: Math.floor(run.dist), kills: run.kills, t: Math.round(run.time), sparks: Math.round(run.sparks), n: run.n, best: run.best, found: run.found });
-function placeDone() { setHold(W, false); const more = nextId(), sum = { ...tally(true), place: W.place, next: more }; if (!more) return finish(true); show('bossend'); if (typeof bossEnd === 'function') bossEnd(sum, () => finish(true), more ? () => { travel(more, () => nextPlace(run), true); } : null); else finish(true); }
+function placeDone() { setHold(W, false); snap(); const more = nextId(), sum = { ...tally(true), place: W.place, next: more }; if (!more) return finish(true); show('bossend'); if (typeof bossEnd === 'function') bossEnd(sum, () => finish(true), more ? () => { travel(more, () => nextPlace(run), true); } : null); else finish(true); }
 function finish(win) {
   const kills = run.kills, t = Math.round(run.time), b = bank(save, run); store(); log('runEnd', { win, m: b.m, sparks: b.sparks, points: b.points, kills, t }); over({ ...b, win, kills, t });
 }
@@ -136,10 +144,11 @@ function crosshair(dt) {
 }
 // Урок без слов: светящаяся рука ведёт прицел к цели, потом тянет её куда надо и отпускает. release — держит палец и отрывает его, когда кольцо стало золотым
 function teach(q) {
-  const u = (performance.now() / 1500) % 1, z = W.z.find((o) => o.id === q.id); if (!z) { el.hand.hidden = true; el.trail.style.opacity = 0; return; } const p = project(z.x, z.fy + z.y + z.d.h * 0.55, -z.s), step = q.step, press = step === 'release' || step === 'hold'; let a = p, dx = 0, dy = 0, len = 118, m = 0, o = 1, k = 1;
+  const u = (performance.now() / 1500) % 1, z = W.z.find((o) => o.id === q.id); if (!z) { el.hand.hidden = true; el.trail.style.opacity = 0; return; } const p = project(z.x, z.fy + z.y + z.d.h * 0.55, -z.s); p[0] = clampU(p[0], 64, el.stage.clientWidth - 64); p[1] = clampU(p[1], 150, el.stage.clientHeight - 230); const step = q.step, press = step === 'release' || step === 'hold'; let a = p, dx = 0, dy = 0, len = 118, m = 0, o = 1, k = 1;
   if (!press && z.s - W.base > 12) { el.hand.hidden = true; el.trail.style.opacity = 0; return; }   // далеко — просто стреляй
-  if (press) { const I = W.parry, left = I ? I.T - I.t : 9; a = [el.stage.clientWidth * 0.5, el.stage.clientHeight * 0.66]; k = step === 'hold' ? 1 : left < CFG.PARRY ? 1.4 : 1; o = step === 'release' && left < CFG.PARRY ? 0.45 + 0.4 * Math.sin(performance.now() / 45) : 1; }
-  else { if (!q.aim) { a = [cx_, cy_]; dx = p[0] - cx_; dy = cy_ - p[1]; len = Math.min(170, Math.hypot(dx, dy)); const l = Math.hypot(dx, dy) || 1; dx /= l; dy /= l; } else if (step === 'side') { const d = W.danger || dangerOf(W, z, 9); dx = d ? Math.sign(d.dx) || 1 : z.x < W.px ? -1 : 1; } else dy = step === 'up' ? 1 : -1;
+  if (press) { const I = W.parry, left = I ? I.T - I.t : 9; a = [p[0], p[1] + 34]; k = step === 'hold' ? 1 : left < CFG.PARRY ? 1.4 : 1; o = step === 'release' && left < CFG.PARRY ? 0.45 + 0.4 * Math.sin(performance.now() / 45) : 1; }
+  else { if (!q.aim) { dx = p[0] - cx_; dy = cy_ - p[1]; const l = Math.hypot(dx, dy) || 1; dx /= l; dy /= l; len = Math.min(130, l); a = [p[0] - dx * len, p[1] + dy * len]; }   // путь прицела кончается на самом враге, где бы ни был прицел
+     else if (step === 'side') { const d = W.danger || dangerOf(W, z, 9); dx = d ? Math.sign(d.dx) || 1 : z.x < W.px ? -1 : 1; } else dy = step === 'up' ? 1 : -1;
     if (q.aim) a = [p[0], p[1] + 34];   // рука тянет из-под цели и лица не закрывает
     m = u < 0.28 ? 0 : u < 0.62 ? 1 - Math.pow(1 - (u - 0.28) / 0.34, 3) : 1; o = u < 0.10 ? u / 0.10 : u > 0.72 ? Math.max(0, 1 - (u - 0.72) / 0.18) : 1; k = u < 0.12 ? 1.35 - 0.35 * u / 0.12 : u > 0.62 && q.aim ? 1 + 0.3 * Math.min(1, (u - 0.62) / 0.12) : 1; }
   const x = clampU(a[0], 60, el.stage.clientWidth - 60) + dx * len * m, y = a[1] - dy * len * m; el.hand.hidden = false; el.hand.style.opacity = o.toFixed(2); el.hand.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) scale(${k.toFixed(2)})`;
@@ -191,7 +200,7 @@ document.addEventListener('visibilitychange', () => (document.hidden ? leave() :
 
 // ---------- Походка ----------
 // Голова: ниже всего в миг касания, выше всего над опорной ногой; тело уходит на эту ногу. Тронулись, замедлились, встали — толчок пружины
-const cam_ = { w: 0, look: 0, dead: 0, lean: 0, y: 0, vy: 0, px: 0, vp: 0, r: 0, vr: 0, v: 0, yaw: 0, pitch: 0, head: 0, s: 0, first: true, eye: null, ey: 0, ep: 0, f: 0, nx: 0, nv: 0, run: 0, soft: 0 };
+const cam_ = { w: 0, look: 0, dead: 0, lean: 0, y: 0, vy: 0, px: 0, vp: 0, r: 0, vr: 0, v: 0, yaw: 0, pitch: 0, head: 0, s: 0, first: true, eye: null, ey: 0, ep: 0, f: 0, bs: 0, nx: 0, nv: 0, run: 0, soft: 0 };
 // Откуда видно все двери привала: на сколько отойти, угол и наклон. x — середина между крайними, d — до знаков
 function doorView(S) {
   const D = W.P.mark && W.P.mark.doors; if (!D) return null; const q = S.doors.map((d) => D[d.door]), l = Math.min(...q.map((d) => d.x - d.w * 0.62)), r = Math.max(...q.map((d) => d.x + d.w * 0.62)), z = Math.min(...q.map((d) => d.sign[1])), fl = floorAt(W.P, W.base), top = Math.max(...q.map((d) => d.sign[2] + d.sign[3] * 0.75)) - fl - CFG.EYE, a = gfx.cam.aspect, half = (r - l) / 2 / 0.97;
@@ -206,16 +215,16 @@ function walkCam(dt, part) {
   const up_ = Math.pow(Math.abs(Math.sin(ph)), 0.85), sd = Math.sin(ph + 0.35), A = (UI_CFG.BOB[0] + UI_CFG.BOB[1] * Math.min(W.v, CFG.V_FREE)) * (1 - 0.25 * c.run) * c.w * q, br = Math.sin(clock * 1.35) * 0.0035 * (1 - c.w), stop_ = screen === 'stop' || screen === 'rest' || screen === 'book' && W.mode === 'stop'; c.look += ((stop_ ? 1 : 0) - c.look) * k(stop_ ? 2.6 : 3.4);
   for (let i = 0, w = stop_ ? 2.6 : 3.4; i < 2; i++) { c.nv += (w * w * ((stop_ ? 2.3 : 0) - c.nx) - 2 * w * c.nv) * dt / 2; c.nx += c.nv * dt / 2; }   // на привале герой подходит к огню с той же скорости, с какой шёл: стул уходит за край кадра, рывка нет
   const off = c.nx - (c.door && c.dv ? c.dv.back * c.door : 0);
-  v.s = s + off + 0.016 * Math.sin(ph * 2) * c.w * q; v.x = pathX(W.P, s + off) + UI_CFG.SWAY * sd * c.w * q; v.fy = floorAt(W.P, s); v.y = v.fy + CFG.EYE + A * (up_ * 2 - 1.15) + c.y * (0.35 + 0.65 * q) + br; v.walk = c.w; v.gait = ph; v.low = W.hold ? 0 : UI_CFG.RUSH[1] * c.run;
+  v.s = s + off + 0.016 * Math.sin(ph * 2) * c.w * q; v.x = pathX(W.P, s + off) + UI_CFG.SWAY * sd * c.w * q; v.fy = floorAt(W.P, s); v.y = v.fy + CFG.EYE + A * (up_ * 2 - 1.15) + c.y * (0.35 + 0.65 * q) + br; v.walk = c.w; v.gait = ph; v.low = Math.max(W.hold ? 0 : UI_CFG.RUSH[1] * c.run, W.lesson && !W.sign ? 0.55 : 0); c.bs += ((W.mode === 'boss' && W.boss && W.boss.state !== 'dead' && !W.done ? 1 : 0) - c.bs) * k(1.6);   // урок: рука ниже и врага не закрывает
   const f = UI_CFG.CAM_FOLLOW, kk = k(11); let ty = W.aim.yaw * f + c.head * UI_CFG.HEAD * (1 - Math.abs(W.aim.yaw) * 0.8), tp = W.aim.pitch * f + 0.020 + c.dip; if (c.look > 0.01) { const r = W.P.mark && W.P.mark.rest && W.P.mark.rest.find((o) => Math.abs(o.s - W.base) < 6), L_ = r ? r.look : [0, W.base + 6, 1.5], e = c.look * c.look * (3 - 2 * c.look); ty = mixU(ty, Math.atan2(L_[0] - v.x, L_[1] - v.s), e * 0.92); tp = mixU(tp, Math.atan2(L_[2] - v.y, Math.hypot(L_[0] - v.x, L_[1] - v.s)) - 0.14, e); if (r && r.owl) { const h = GFX_CFG.FOV * Math.PI / 360, a = Math.atan2(r.owl[0] - v.x, r.owl[1] - v.s), m = UI_CFG.OWL_IN * Math.atan(Math.tan(h) * gfx.cam.aspect), up = Math.atan2(r.owl[2] + 0.72 - v.y, Math.hypot(r.owl[0] - v.x, r.owl[1] - v.s)) - h * 0.80; ty = mixU(ty, clampU(ty, a - m, a + m), e); tp = mixU(tp, Math.max(tp, up), e); } }   // сова с посылкой всегда в кадре
   // у дверей кадр держит их все вместе со знаками: камера отходит назад и раскрывает угол, сколько нужно экрану; прицел ходит по кадру
   const S = W.stop, at = W.mode === 'stop' && S && S.doors && screen === 'play' && S.seen, DV = S && S.doors ? doorView(S) : null; c.door = (c.door || 0) + ((at ? 1 : 0) - (c.door || 0)) * k(5); if (c.door < 0.002) c.door = 0; if (DV) c.dv = DV; const V_ = c.door && c.dv; if (V_) { ty = mixU(ty, Math.atan2(V_.x - v.x, V_.d) + W.aim.yaw * 0.03, c.door); tp = mixU(tp, V_.pitch + W.aim.pitch * 0.04, c.door); }
   // взгляд провожает брошенного: удар о стену должен быть виден. Прицел при этом стоит на месте
   let ey = 0, ep = 0; const E = c.eye, b = E && E.b; if (E && (E.t += dt) > 1.1) c.eye = null; else if (b && (b.state === 'fly' || E.t < 0.45 || b.state === 'dead' && E.t < 0.8)) { const u = b.state === 'fly' ? UI_CFG.EYE_LEAD : 0; ey = clampU((Math.atan2(b.x + (b.vx || 0) * u - v.x, Math.max(1.2, b.s + (b.vs || 0) * u - s)) - ty) * 0.8, -UI_CFG.EYE_MAX, UI_CFG.EYE_MAX); ep = clampU(Math.atan2((b.d ? b.fy + b.y : b.y) + 0.9 - v.y, Math.max(1, b.s - s)) - tp, -0.20, 0.24) * 0.5; } c.ey += (ey - c.ey) * k(ey ? 20 : 4.2); c.ep += (ep - c.ep) * k(ep ? 9 : 3.6); ty += c.ey; tp += c.ep;
   // прицел не прижимается к кромке кадра, куда бы ни вёл путь и ни летело тело
-  const free = 1 - Math.max(c.look, c.door), lim = UI_CFG.AIM_EDGE * Math.atan(Math.tan(GFX_CFG.FOV * Math.PI / 360) * gfx.cam.aspect); if (W.mode !== 'stop' && free > 0.5) ty = clampU(ty, W.aim.yaw - lim, W.aim.yaw + lim);
+  const free = 1 - Math.max(c.look, c.door), lim = UI_CFG.AIM_EDGE * Math.atan(Math.tan(GFX_CFG.FOV * (1 - UI_CFG.BOSS_ZOOM * c.bs) * Math.PI / 360) * gfx.cam.aspect); if (W.mode !== 'stop' && free > 0.5) ty = clampU(ty, W.aim.yaw - lim, W.aim.yaw + lim);
   const F_ = W.done === 'lose' && c.foe, kl = F_ ? k(15) : kk; if (W.done === 'lose') { c.fall = (c.fall || 0) + dt; if (F_) { ty = Math.atan2(F_.x - v.x, F_.s - v.s); tp = Math.atan2(F_.fy + F_.y + F_.d.h * 0.62 - v.y, Math.max(1, F_.s - v.s)); } } else c.fall = 0;
-  if (c.first) { c.yaw = ty; c.pitch = tp; c.first = false; } c.yaw += (ty - c.yaw) * kl; c.pitch += (tp - c.pitch) * kl; v.yaw = c.yaw + 0.0045 * Math.sin(ph + 0.9) * c.w * q; v.pitch = c.pitch - 0.0055 * (1 - up_) * c.w * q + c.px * (0.35 + 0.65 * q) - c.lean * 0.0035 * q; v.roll = -UI_CFG.ROLL * sd * c.w * q + c.r * 0.6 * (0.35 + 0.65 * q); v.fov = GFX_CFG.FOV + c.f * q + (V_ ? (V_.fov - GFX_CFG.FOV) * c.door : 0) - (F_ ? 9 * stepU(0, UI_CFG.LOSE_LOOK, c.fall) : 0);
+  if (c.first) { c.yaw = ty; c.pitch = tp; c.first = false; } c.yaw += (ty - c.yaw) * kl; c.pitch += (tp - c.pitch) * kl; v.yaw = c.yaw + 0.0045 * Math.sin(ph + 0.9) * c.w * q; v.pitch = c.pitch - 0.0055 * (1 - up_) * c.w * q + c.px * (0.35 + 0.65 * q) - c.lean * 0.0035 * q; v.roll = -UI_CFG.ROLL * sd * c.w * q + c.r * 0.6 * (0.35 + 0.65 * q); v.fov = (GFX_CFG.FOV + c.f * q) * (1 - UI_CFG.BOSS_ZOOM * c.bs) + (V_ ? (V_.fov - GFX_CFG.FOV) * c.door : 0) - (F_ ? 9 * stepU(0, UI_CFG.LOSE_LOOK, c.fall) : 0);
   if (W.done === 'lose') { if (c.fall > UI_CFG.LOSE_LOOK || !c.foe) c.dead = Math.min(1, c.dead + dt * 0.8); const d = c.dead * c.dead; v.y -= d * 1.05; v.roll += d * 0.42; v.pitch += d * 0.16; gfx.fade = Math.max(gfx.fade, stepU(0.75, 1, c.dead)); }
   if (W.open) { const u = stepU(W.P.exit - 7, W.P.exit - 0.4, W.base); if (u > 0) { gfx.white = Math.max(gfx.white, u); gfx.whiteHold = true; } }
 }
