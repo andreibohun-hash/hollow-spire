@@ -29,8 +29,8 @@ const WAVES = {
 };
 // Вещи в руке: палочка — номер модели, оттенок дерева, яркость огонька; мантия — какие сетки видны и какого цвета (множитель к чёрной шерсти)
 const WAND_LOOK = {
-  wand_stick: { i: 5, tint: [0.62, 0.52, 0.44], dim: 0.42, col: [1, 0.62, 0.22], bad: 1 }, wand_ash: { i: 1, tint: [1.5, 1.35, 1.15], dim: 1, col: [1, 0.56, 0.18] }, wand_thorn: { i: 6, tint: [1.1, 0.85, 0.80], dim: 1.05, col: [1, 0.30, 0.16] },
-  wand_willow: { i: 3, tint: [1.2, 1.35, 1.0], dim: 1.05, col: [0.62, 1, 0.42] }, wand_star: { i: 4, tint: [1, 1, 1.05], dim: 1.3, col: [0.70, 0.84, 1] } };
+  wand_stick: { i: 5, tint: [0.62, 0.52, 0.44], dim: 0.42, col: [1, 0.62, 0.22], bad: 1, bolt: 0.7 }, wand_ash: { i: 1, tint: [1.5, 1.35, 1.15], dim: 1, col: [1, 0.56, 0.18], bolt: 1.25 }, wand_thorn: { i: 6, tint: [1.1, 0.85, 0.80], dim: 1.05, col: [1, 0.30, 0.16], bolt: 2.1 },
+  wand_willow: { i: 3, tint: [1.2, 1.35, 1.0], dim: 1.05, col: [0.62, 1, 0.42], bolt: 1.6 }, wand_star: { i: 4, tint: [1, 1, 1.05], dim: 1.3, col: [0.70, 0.84, 1], bolt: 1.9 } };   // col и bolt — цвет и толщина искры: новая палочка видна с первого выстрела
 const ROBE_LOOK = {
   robe_rags: { on: ['rag', 'patch', 'thread', 'fore'], dirt: true, rag: [3.4, 2.7, 1.9], patch: [1.6, 2.6, 2.3], thread: [14, 12, 8.5] },
   robe_pupil: { on: ['sleeve', 'lining', 'stripe', 'stripe2', 'shirt'], house: true, sleeve: [1, 1, 1] },
@@ -60,6 +60,8 @@ function createGun(g) {
   gun.setGear = (q) => { const w = gun.wl = WAND_LOOK[q.wand] || WAND_LOOK.wand_stick, r = gun.rl = ROBE_LOOK[q.robe] || ROBE_LOOK.robe_rags; gun.gear = q; gun.look = Math.min(w.i, wands.length - 1); wands.forEach((o, k) => { o.visible = k === gun.look; }); tint(M.wand, w.tint); st.base = w.col; if (!st.word) st.col = w.col;
     for (const k in part) if (k !== 'hand') part[k].visible = r.on.includes(k); part.hand.material = r.dirt ? M.handd : M.hand; for (const k of ['sleeve', 'lining', 'rag', 'patch', 'thread', 'embro', 'shirt']) if (r[k]) tint(M[k], r[k]); if (r.house) gun.setHouse(gun.house); if (part.embro) part.embro.material = r.metal ? M.silver : M.embro; M.embro.uniforms.uEmis.value.set(0, 0, 0); };
   gun.flick = (dx, dy, word) => { const n = Math.hypot(dx, dy) || 1; dx /= n; dy /= n; const up = Math.max(0, dy), dn = Math.max(0, -dy); st.ry.v -= dx * 25; st.rz.v -= dx * 15; st.kx.v += dx * 2.3; st.rx.v += up * 27 - dn * 24 + Math.abs(dx) * 5; st.ky.v += dy * 2.6; st.kz.v -= 1.1 + dn * 1.6; st.fk = { t: 0, dx, dy }; st.fire = 0.5; st.light = 0.7; st.fr = R() * 6.28; st.fs = 0.6; st.fg = 1; st.word = null; st.col = WORD_C[word] || st.base; };
+  gun.worn = () => { st.fire = 1; st.light = 1.2; st.fs = 1.1; st.fg = 1; st.fr = R() * 6.28; st.fk = { t: -0.12, dx: 0, dy: 1 }; st.rx.v += 16; st.ry.v -= 9; st.kz.v -= 2.2; };   // новая вещь надета: палочку вскидывает и она вспыхивает
+  gun.ouch = (s, k) => { st.kz.v += 5.5 * k; st.rx.v -= 24 * k; st.ry.v += 13 * s * k; st.rz.v += 17 * (s || 1) * k; st.ky.v -= 2.4 * k; st.kx.v -= 1.6 * s * k; };   // удар по герою: руку отбрасывает вниз и прочь от бьющего
   gun.parry = () => { st.kz.v -= 3.4; st.rx.v += 13; st.ry.v += 5; st.fire = 0.7; st.light = 1.3; st.fs = 0.9; st.fg = 1; st.fr = R() * 6.28; st.fk = { t: 0, dx: 0, dy: 0 }; };
   gun.setWand = (lv) => { if (gun.gear) return; let i = 0; WAND_AT.forEach((q, k) => { if (lv >= q) i = k; }); gun.look = i; wands.forEach((q, k) => { q.visible = k === i; }); };
   gun.cast = (w) => { if (!WAVES[w]) return; st.word = w; st.wt = 0; st.cast = false; st.col = WORD_C[w]; };
