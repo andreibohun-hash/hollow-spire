@@ -1,6 +1,6 @@
 'use strict';
 // ---------------------------------------------------------------------------
-// Живой герой в меню: один холст WebGL2, который переезжает из экрана в экран. Рисунок прежний (assets/ui/hero_*, seat_*, on_*), плюс две позы: read_* (читает) и rub_* (трёт лоб).
+// Живой герой в меню: один холст WebGL2, который переезжает из экрана в экран. Рисунок прежний (assets/ui/hero_*, seat_*, on_*), плюс две позы: read_* (читает) и rub_* (трёт лоб). Героев двое (save.who): у девочки те же листы с приставкой g_ и стоят точка в точку (tools/girl_cut.py), поэтому кукла одна; своё у неё — волосы до плеч и две косы.
 // Экран ставит место: <div class="hero" data-act="home"> — холст сам находит его в #ui и играет занятие. Нет места — кадров нет вовсе, счёт стоит.
 // Берёт из home.js: wornIn(), pic(), HCOL, UI, stillHero(); из ядра mulberry32. Отдаёт HERO: ok, act(жест, данные), look(селектор), drive(сек), stat(), freeze(да).
 // Как гнётся: сетка поверх склеенного рисунка; у каждой вершины веса по областям (OPS), области крутятся от кончиков к корню. Волосы, шарф, полы и вещи догоняют тело пружинами.
@@ -20,6 +20,8 @@ const HERO = (() => {
 
   // ---------- Рисунки и их области ----------
   // ops — от кончиков к корню: [имя, ось x, ось y, вес(x, y)]. Координаты — точки самого рисунка. S — во сколько раз рисунок мельче стоячего
+  // Косы девочки: [ось, где кончаются, левый и правый край] — качаются от шеи, как хвосты шарфа. LOCK — откуда и докуда сходят на нет волосы: у мальчика они кончаются над плечом, у девочки ниже
+  const BRAID = { stand: [[270, 345, 545, 505, 226, 330], [388, 345, 545, 505, 344, 436]], read: [], seat: [[160, 178, 292, 268, 138, 184], [210, 178, 292, 268, 190, 230]], rub: [] }, LOCK = { stand: [430, 330], read: [212, 150], seat: [232, 176], rub: [236, 184] };
   const HEM = { rags: [470, 640, 700, 760, 0.55], pupil: [570, 830, 868, 884, 1], shadow: [560, 800, 850, 885, 1.5], ember: [570, 810, 846, 862, 1], silver: [570, 810, 838, 856, 1] };   // полы: откуда гнутся, где уже вовсю, где кончаются; сила
   const KIT = {
     stand: { W: 544, H: 1000, S: 1, pad: [190, 250, 190, 34], art: 'hero_', head: [315, 235], foot: [300, 985], cut: [175, 185],
@@ -137,8 +139,8 @@ precision highp float; in vec3 v; in vec4 k; out vec4 o; void main() { float r =
     const o = { t, w: c.width, h: c.height, used: clock }; TEX.set(key, o); if (TEX.size > 22) { const old = [...TEX].sort((a, b) => a[1].used - b[1].used)[0]; gl.deleteTexture(old[1].t); TEX.delete(old[0]); } return o;
   }
   function bodyTex(k, W) {                        // мантия, цвет дома на шарфе, под шляпой срезана макушка, ремень сумки
-    const K = KIT[k], r = W.robe, dye = r === 'pupil', hat = K.cut && W.hat, strap = K.strap && W.satchel, n = UI + K.art + r;
-    return tex([k, r, dye && W.house, !!hat, !!strap].join(), dye ? [n + '.webp', n + '_a.webp', n + '_b.webp'] : [n + '.webp'], (a, m1, m2) => {
+    const K = KIT[k], r = W.robe, dye = r === 'pupil', hat = K.cut && W.hat, strap = K.strap && W.satchel, n = UI + W.who + K.art + r;
+    return tex([k, W.who, r, dye && W.house, !!hat, !!strap].join(), dye ? [n + '.webp', n + '_a.webp', n + '_b.webp'] : [n + '.webp'], (a, m1, m2) => {
       const [c, x] = sheet(K.W, K.H); x.drawImage(a, 0, 0, K.W, K.H);
       if (dye) { const lay = (m, col, op, al) => { const [d, y] = sheet(K.W, K.H); y.drawImage(m, 0, 0, K.W, K.H); y.globalCompositeOperation = 'source-in'; y.fillStyle = col; y.fillRect(0, 0, K.W, K.H); x.globalCompositeOperation = op; x.globalAlpha = al; x.drawImage(d, 0, 0); x.globalAlpha = 1; }, [h1, h2] = HCOL[W.house]; lay(m1, h1, 'color', 1); lay(m2, h2, 'color', 1); const up = { fox: 0.62, owl: 0.2 }[W.house]; if (up) lay(m1, h1, 'screen', up); x.globalCompositeOperation = 'destination-in'; x.drawImage(a, 0, 0, K.W, K.H); x.globalCompositeOperation = 'source-over'; }
       if (hat) { const g = x.createLinearGradient(0, K.cut[0], 0, K.cut[1]); g.addColorStop(0, '#000'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.globalCompositeOperation = 'destination-out'; x.fillStyle = g; x.fillRect(0, 0, K.W, K.cut[1]); x.globalCompositeOperation = 'source-over'; }
@@ -163,7 +165,11 @@ precision highp float; in vec3 v; in vec4 k; out vec4 o; void main() { float r =
     gl.bindBuffer(gl.ARRAY_BUFFER, m.buf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, p);
   }
   function point(m, V, x, y) { for (const o of m.list) { const v = V[o.name]; if (!v || typeof o.k !== 'number') continue; const [a, dx, dy] = v, k = o.k, c = Math.cos(a * k), s = Math.sin(a * k), X = x - o.px, Y = y - o.py; x = X * c - Y * s + o.px + dx * k; y = X * s + Y * c + o.py + dy * k; } return [x, y]; }
-  const bodyMesh = (k, r) => mesh(k + r, ...C.GRID, (u, v) => [u * KIT[k].W, v * KIT[k].H], (u, v) => [u, v], KIT[k].ops(r));
+  function opsOf(k, r, who) {                     // области рисунка; у девочки волосы ниже и косы
+    const L = KIT[k].ops(r); if (!who) return L; const [y1, y0] = LOCK[k], cut = { stand: 335, read: 160, seat: 180, rub: 190 }[k], soft = L.map(([n, px, py, w]) => (n === 'hair' || n === 'back' ? [n, px, py, (x, y) => w(x, Math.min(y, cut - 1)) * sm(y1, y0, y)] : [n, px, py, w]));
+    return [...BRAID[k].map(([px, py, end, low, a, b], i) => ['braid' + 'AB'[i], px, py, (x, y) => sm(py, low, y) * sm(end, low, y) * sm(a, a + 16 * KIT[k].S, x) * sm(b, b - 16 * KIT[k].S, x)]), ...soft];
+  }
+  const bodyMesh = (k, r, who) => mesh(k + r + who, ...C.GRID, (u, v) => [u * KIT[k].W, v * KIT[k].H], (u, v) => [u, v], opsOf(k, r, who));
   function itemMesh(k, r, s, id, tx) {            // вещь держится за точку тела: веса области берутся там
     const K = KIT[k], [cx, cy, w, rot, , hx, hy] = K.items[id] || K.items[s], key = [k, r, s, id].join('/'), p = EDGE * w, W = w + 2 * p, H = W * tx.h / tx.w, c = Math.cos(rot * RAD), q = Math.sin(rot * RAD), at = (u, v) => { const x = (u - 0.5) * W, y = (v - 0.5) * H; return [cx + x * c - y * q, cy + x * q + y * c]; };
     const own = { wand: [['wand', hx, hy, 1]], hat: [['tip', hx, cy, (x, y) => sm(cy + 10 * K.S, cy - H * 0.55, y) ** 1.4], ['hat', hx, hy, 1]], amulet: [['amu', hx, hy, 1]], satchel: [['bag', hx, hy, 1]], book: [['held', hx, hy, 1]] }[s], ax = s === 'amulet' ? hx : hx, ay = s === 'amulet' ? hy + 30 * K.S : hy;
@@ -238,6 +244,7 @@ precision highp float; in vec3 v; in vec4 k; out vec4 o; void main() { float r =
       hair: [o.hair * 1.1 * RAD * calm, 0, o.hairY * 0.16 * S * calm, 0, 0, 1.5 * S * calm, 2.3], turn: [0, X.turn * S, X.nod * 0.62 * S], back: [0, -X.turn * 0.42 * S, 0], head: [X.tilt * RAD, 0, (X.nod * 0.42 - bs * 0.7) * S],
       wrist: [X.wrist * RAD, 0, 0], fore: [X.armF * RAD, 0, 0], arm: [X.armU * RAD, 0, 0], handL: [X.handL * RAD, 0, 0], handR: [-X.handL * 0.7 * RAD, 0, 0], armL: [(X.armL - bs * 0.5) * RAD, 0, 0],
       tailA: [(o.tail * 0.62 + 0.8 * Math.sin(t * 1.7)) * RAD * calm, 0, o.tailY * 0.12 * S * calm], tailB: [(o.tail * 0.55 + 0.8 * Math.sin(t * 1.7 + 1.1)) * RAD * calm, 0, o.tailY * 0.10 * S * calm], hem: [0, o.hem * 1.1 * S * calm, o.hemY * 0.10 * S * calm, cl(-o.hemY * 0.0026, -0.10, 0.22) * calm, 0, (sit ? 2 : 4.2) * S * calm, 1.55],
+      braidA: [(o.tip * 0.5 + o.tail * 0.5 + 1.1 * Math.sin(t * 1.55 + 0.6)) * RAD * calm, 0, o.tipY * 0.10 * S * calm], braidB: [(o.tip * 0.45 + o.tail * 0.5 + 1.1 * Math.sin(t * 1.55 + 1.9)) * RAD * calm, 0, o.tipY * 0.10 * S * calm],
       chest: [0, 0, -bs * 3.1 * S, bs * 0.011, 0], lean: [(X.lean + q * 12.5) * RAD, 0, 0], body: [0, X.sway * S, X.sink * S], bookY: [0, 0, (X.bookY - bs * 1.2) * S], smoke: [0, 0, -2 * S, 0, 0, 7 * calm, 1.25], palm: [0, 3.4 * Math.sin(t * 8.5) * calm, 2.2 * Math.cos(t * 8.5) * calm],
       wand: k === 'read' ? [(5 * Math.sin(t * 1.3) + flipK() * -24) * RAD, -flipK() * 34, 5 * Math.sin(t * 1.9) * calm] : [0, 0, 0], tip: [o.tip * 1.5 * RAD * calm, 0, o.tipY * 0.2 * S * calm], hat: [o.drop * 0.10 * RAD, 0, (o.drop + (air > 0 ? -air * 0.10 : 0)) * S], amu: [(o.amu * 1.3 + 1.2 * Math.sin(t * 1.4)) * RAD * calm, 0, 0], bag: [(o.bag * 0.75 + 0.7 * Math.sin(t * 1.2)) * RAD * calm, 0, o.bagY * 0.14 * S * calm], held: [o.bag * 0.4 * RAD * calm, 0, 0],
     };
@@ -246,7 +253,7 @@ precision highp float; in vec3 v; in vec4 k; out vec4 o; void main() { float r =
   const flipK = () => (flip ? hill((clock - flip.at) / 0.62) : 0);
 
   // ---------- Рисование ----------
-  const looks = () => ({ robe: (wornIn('robe') || 'robe_rags').slice(5), wand: wornIn('wand') || 'wand_stick', hat: wornIn('hat'), amulet: wornIn('amulet'), satchel: wornIn('satchel'), book: wornIn('book'), house: save.house || 'dragon' });
+  const looks = () => ({ robe: (wornIn('robe') || 'robe_rags').slice(5), wand: wornIn('wand') || 'wand_stick', hat: wornIn('hat'), amulet: wornIn('amulet'), satchel: wornIn('satchel'), book: wornIn('book'), house: save.house || 'dragon', who: whoP() });
   const fxAt = { n: 0 }; function quad(x, y, r, kind, c) { if (fxAt.n > 158) return; let i = fxAt.n++ * 54; for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, -1], [1, 1], [-1, 1]]) { fx[i++] = x + a * r; fx[i++] = y + b * r; fx[i++] = a; fx[i++] = b; fx[i++] = kind; fx[i++] = c[0]; fx[i++] = c[1]; fx[i++] = c[2]; fx[i++] = c[3]; } }
   function strip(a, b, c, d, k1, k2) { if (fxAt.n > 158) return; let i = fxAt.n++ * 54; for (const [p, k] of [[a, k1], [b, k1], [c, k2], [b, k1], [d, k2], [c, k2]]) { fx[i++] = p[0]; fx[i++] = p[1]; fx[i++] = 0; fx[i++] = 0; fx[i++] = 2; fx[i++] = k[0]; fx[i++] = k[1]; fx[i++] = k[2]; fx[i++] = k[3]; } }
   function flushFx(A) { if (!fxAt.n) return; gl.useProgram(P2.p); gl.uniform4f(P2.U.A, ...A); gl.bindVertexArray(fxVao); gl.bindBuffer(gl.ARRAY_BUFFER, fxBuf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, fx.subarray(0, fxAt.n * 54)); gl.drawArrays(gl.TRIANGLES, 0, fxAt.n * 6); fxAt.n = 0; }
@@ -259,7 +266,7 @@ precision highp float; in vec3 v; in vec4 k; out vec4 o; void main() { float r =
     const K = KIT[k], S = K.S, bt = bodyTex(k, W); if (!bt) return false; const items = []; for (const s of ['wand', 'book', 'hat', 'amulet', 'satchel']) { const id = W[s], q = id && (K.items[id] || K.items[s]); if (!q) continue; const x = itemTex(s, id, k, q[2]); if (!x) return false; items.push([s, id, x, q[4]]); }
     const V = pose(k), sq = cl(X.sink * 0.0011 - (air > 0 ? airV * 0.00006 : 0), -0.05, 0.07), kx = view.s * (1 + sq * 0.8), ky = view.s * (1 - sq), fx_ = view.x + K.foot[0] * view.s * view.k, fy = view.y + K.foot[1] * view.s * view.k - air * S * view.s * view.k, zx = kx * view.k, zy = ky * view.k, A = [2 * zx / view.w, -2 * zy / view.h, 2 * (fx_ - K.foot[0] * zx) / view.w - 1, 1 - 2 * (fy - K.foot[1] * zy) / view.h];
     const put = (layer) => { for (const [s, id, x, l] of items) if (l === layer) { const m = itemMesh(k, W.robe, s, id, x); bend(m, V, clock); drawMesh(m, x, A, al, flashOf === s ? flash : 0); if (s === 'wand') { const q = TIP[id] || TIP.wand_ash, src = img(itemSrc('wand', id)).i, p = EDGE * src.naturalWidth, u = m.at((q[0] + p) / x.w, (q[1] + p) / x.h); tipAt = point(m, V, ...u); tipAt.q = q; } } };
-    put('back'); const m = bodyMesh(k, W.robe); bend(m, V, clock); drawMesh(m, bt, A, al, flashOf === 'body' ? flash : 0, K); const wandUp = items.some((i) => i[0] === 'wand');
+    put('back'); const m = bodyMesh(k, W.robe, W.who); bend(m, V, clock); drawMesh(m, bt, A, al, flashOf === 'body' ? flash : 0, K); const wandUp = items.some((i) => i[0] === 'wand');
     if (k === 'read') page(V, al), flushFx(A); put('front');
     if (wandUp && tipAt && tipAt.q) { const [, , c, pw, fizz] = tipAt.q, on = fizz ? (Math.sin(clock * 2.1) + Math.sin(clock * 5.3) > 0.4 ? 1 : 0.25) : 1, f = (0.62 + 0.08 * Math.sin(clock * 9) + 0.06 * Math.sin(clock * 23) + 0.5 * X.glow) * pw * on * al, g = (v) => [c[0] * v, c[1] * v, c[2] * v, 0]; quad(tipAt[0], tipAt[1], (54 + 34 * X.glow) * S, 0, g(f * 0.8)); quad(tipAt[0], tipAt[1], (17 + 9 * X.glow) * S * (0.9 + 0.1 * Math.sin(clock * 17)), 0, [f, f * 0.95, f * 0.8, 0]); if (k === kit) for (const p of sparks) { const u = p.t / p.d, z = (1 - u * u) * al * (0.75 + 0.25 * Math.sin(p.t * 24 + p.s)); quad(p.x, p.y, p.r * (1 - 0.5 * u), 1, [(c[0] * 0.6 + 0.4) * z, (c[1] * 0.6 + 0.4) * z, (c[2] * 0.6 + 0.3) * z, 0]); } flushFx(A); }
     return true;
@@ -272,7 +279,7 @@ precision highp float; in vec3 v; in vec4 k; out vec4 o; void main() { float r =
   function draw() {
     if (!ok || !box || !view.w) return; const t0 = performance.now(), W = looks(); gl.viewport(0, 0, cv.width, cv.height); gl.clearColor(0, 0, 0, 0);
     // новая вещь: пока картинка не готова, держим прежний наряд, чтобы герой не мигал
-    const now_ = JSON.stringify(W), ready = (k) => bodyTex(k, W) && ['wand', 'book', 'hat', 'amulet', 'satchel'].every((s) => { const q = W[s] && (KIT[k].items[W[s]] || KIT[k].items[s]); return !q || itemTex(s, W[s], k, q[2]); }); if (now_ !== wear && ready(kit)) wear = now_; const A = wear ? JSON.parse(wear) : W;
+    const now_ = JSON.stringify(W), ready = (k) => bodyTex(k, W) && ['wand', 'book', 'hat', 'amulet', 'satchel'].every((s) => { const q = W[s] && (KIT[k].items[W[s]] || KIT[k].items[s]); return !q || itemTex(s, W[s], k, q[2]); }); if (now_ !== wear && ready(kit)) { if (wear && JSON.parse(wear).who !== W.who) puff = true; wear = now_; } const A = wear ? JSON.parse(wear) : W;
     gl.clear(gl.COLOR_BUFFER_BIT); const sit = kit === 'seat', m = sm(0, 1, melt), nw = from ? sm(0, 0.65, m) : 1, od = from ? 1 - sm(0.35, 1, m) : 0;
     if (from && od > 0.01) { const K = KIT[from.kit], s = view.s, x = view.x, y = view.y, N = KIT[kit]; view.s = s * N.S / K.S; view.x = x + (N.foot[0] * s - K.foot[0] * view.s) * view.k; view.y = y + (N.foot[1] * s - K.foot[1] * view.s) * view.k; figure(from.kit, A, od); view.s = s; view.x = x; view.y = y; } if (melt >= 1) from = null;
     if (sit) { const r = sm(0.40, 0.62, X.rub); if (r < 0.98) figure('seat', A, nw * (1 - sm(0.5, 1, r))); if (r > 0.02) figure('rub', A, nw * sm(0, 0.5, r)); } else figure(kit, A, nw); const d = performance.now() - t0; ms.n++; ms.sum += d; ms.max = Math.max(ms.max, d);
@@ -301,7 +308,7 @@ precision highp float; in vec3 v; in vec4 k; out vec4 o; void main() { float r =
   function start() { new MutationObserver(scan).observe($('#ui'), { childList: true }); addEventListener('resize', () => { fit(); aim(); draw(); }); setInterval(() => { if (box && box.isConnected) { const w = view.w, s = view.s; fit(); if (view.w !== w || view.s !== s) { aim(); draw(); } } }, 800); scan(); }
   addEventListener('DOMContentLoaded', start, { once: true });
   return {
-    get ok() { return ok; }, act: (n, v) => { if (MOVE[n]) { MOVE[n](v); log('hero', { move: n, ...(v && { of: v }) }); } }, look: (q) => { const was = lookAt; lookAt = q; aim(); return was !== q; }, load: (list) => list.map((n) => img(`${UI}${n}.webp`).p),
+    get ok() { return ok; }, scan: () => scan(), act: (n, v) => { if (MOVE[n]) { MOVE[n](v); log('hero', { move: n, ...(v && { of: v }) }); } }, look: (q) => { const was = lookAt; lookAt = q; aim(); return was !== q; }, load: (list) => list.map((n) => img(`${UI}${n}.webp`).p),
     freeze: (on) => { frozen = on; if (on) stop(); else if (box && !raf) { last = performance.now(); raf = requestAnimationFrame(loop); } }, drive: (sec) => { for (let left = sec; left > 0.0005; left -= 1 / 60) step(Math.min(left, 1 / 60)); draw(); }, stat: (zero) => { const o = { act, kit, on: !!raf, frames: ms.n, avg: +(ms.sum / (ms.n || 1)).toFixed(3), max: +ms.max.toFixed(2), px: [cv.width, cv.height], tex: TEX.size }; if (zero) ms.n = ms.sum = ms.max = 0; return o; }, gl: () => gl, x: X,
   };
 })();
