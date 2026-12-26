@@ -410,6 +410,7 @@ function createGfx(canvas, THREE) {
       else if (e.k === 'shade' && v) { const o = bodyP(v); ringFx(o, 1.3, [0.5, 0.35, 0.9], 0.35); for (let i = 0; i < 12; i++) puff({ x: o.x + (R() - 0.5) * 0.6, y: o.y + (R() - 0.5) * 1.2, z: o.z, vx: (R() - 0.5) * 2, vy: R(), r: 0.25, gr: 0.6, life: 0.7, tex: 0, c: [0.010, 0.009, 0.016], a: 0.7, inA: 0.05 }); }
       else if (e.k === 'break') g.fling.smash(e);
       else if (e.k === 'word') { if (g.gun && !e.again) g.gun.cast(e.id); }
+      else if (e.k === 'cast') g.fling.cast(e);
       else if (e.k === 'cast') castFx(W, e);
       else if (e.k === 'boom') boom(e.x, e.y, -e.s, Math.max(0.42, (e.r || 3.7) / 3.7), e.src === 'pot' ? 1 : e.src === 'burner' ? 0 : 2);
       else if (e.k === 'rico') { const a = EV3(e.a), b = EV3(e.b).sub(a), l = b.length(); b.normalize(); g.tracer(a, b, l, l * 0.8, 'mirror'); ringFx(a, 0.4, [1.6, 2.2, 3], 0.2); }
