@@ -11,7 +11,8 @@ const UI_CFG = {
   SWAY: 0.021,             // качание вбок, м
   ROLL: 0.0145,            // крен горизонта, рад (0,83°)
   EYE_MAX: 0.14, EYE_LEAD: 0.10, // взгляд провожает брошенного: не дальше (рад) и с каким упреждением, с
-  EDGE_T: 0.8,             // за сколько секунд до удара из-за кромки загорается дуга
+  EDGE_T: 0.8,            // за сколько секунд до удара из-за кромки загорается дуга
+  BACK: 28,                 // px у левого и правого края, где Safari ловит жест «назад»
   LOSE_HOLD: 1.9,          // падение до итога, с
   SAVE: 'hollow-spire.v2', OLD: 'hollow-spire.v1',
   PLACES: 3,               // сколько мест открыто в этой сборке; дальше — победа
@@ -177,6 +178,8 @@ const letPid = () => { if (pid === null) return; pid = null; if (W && !W.room) p
 el.stage.addEventListener('pointerdown', (e) => { wary = false; SND.init(); if (screen !== 'play' || e.target.closest('button')) return; if (pid !== null) { if (pid !== e.pointerId && performance.now() - pidAt < 400) return; letPid(); } pid = e.pointerId; pidAt = performance.now(); try { el.stage.setPointerCapture(pid); } catch (x) { /* синтетический палец */ } if (!W.done) { tapAt = { x: e.clientX, y: e.clientY, t: (e.timeStamp || performance.now()) / 1000, d: 0 }; touch('down', e); } });
 el.stage.addEventListener('pointermove', (e) => { if (e.pointerId === pid) pidAt = performance.now(); if (e.pointerId === pid && screen === 'play' && !W.done) { if (tapAt) { tapAt.d = Math.max(tapAt.d, Math.hypot(e.clientX - tapAt.x, e.clientY - tapAt.y)); } touch('move', e); } });
 el.stage.addEventListener('pointerup', (e) => { if (e.pointerId !== pid) return; pid = null; if (W && screen === 'play' && !W.done) { if (W.mode === 'stop') doorUp(e); else touch('up', e); } }); el.stage.addEventListener('pointercancel', (e) => { if (e.pointerId === pid) letPid(); }); addEventListener('contextmenu', (e) => e.preventDefault());
+// Safari: палец, поставленный у самого края, начинает «назад» по истории. На pointer-события отмена не влияет
+el.stage.addEventListener('touchstart', (e) => { if (!e.cancelable || e.target.closest('button, a, input, select, [data-a]')) return; for (const q of e.changedTouches) if (q.clientX < UI_CFG.BACK || q.clientX > innerWidth - UI_CFG.BACK) return e.preventDefault(); }, { passive: false });
 addEventListener('keydown', (e) => { if (e.key === 'Escape') pause(); if (e.key === ' ' && screen === 'play') setHold(W, true); }); addEventListener('keyup', (e) => { if (e.key === ' ' && screen === 'play') setHold(W, false); });
 // Игры не видно — она стоит на любом экране: ни шагов, ни отложенных сцен. Вернулись — бой ждёт касания (wary)
 let gone = false, wary = false; const leave = () => { gone = wary = true; letPid(); if (W && !W.room) setHold(W, false); pause(); }, come = () => { if (document.hidden) return; gone = false; last = performance.now(); acc = 0; };

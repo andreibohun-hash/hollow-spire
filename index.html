@@ -22,7 +22,7 @@
 :root { --ink: #f2e8d2; --dim: #a9a08f; --amber: #f3c264; --hot: #ff8038; --blood: #1fae62; --cold: #9cc4ff; --plate: rgba(11, 14, 27, .88); --line: rgba(222, 184, 112, .34); --hair: rgba(222, 184, 112, .20); --paper: #ecdcb4; --sepia: #2c1c0d; --h1: #b3201c; --h2: #e0a63c; --safe-t: env(safe-area-inset-top, 0px); --safe-b: env(safe-area-inset-bottom, 0px); }
 * { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
 html, body { height: 100%; background: #04050a; color: var(--ink); font-family: Alegreya, serif; font-variant-numeric: lining-nums; overflow: hidden; overscroll-behavior: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
-body { display: flex; align-items: center; justify-content: center; }
+body { position: fixed; inset: 0; width: 100%; touch-action: none; display: flex; align-items: center; justify-content: center; }
 #stage { position: relative; width: 100%; max-width: 470px; height: 100dvh; overflow: hidden; background: #05070d; touch-action: none; }
 @media (min-width: 560px) { #stage { height: min(100dvh, 960px); border-radius: 26px; outline: 1px solid #1d2130; } }
 canvas#view { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
