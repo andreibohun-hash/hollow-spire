@@ -66,10 +66,10 @@ function createGfx(canvas, THREE) {
 
   // ---------- Загрузка ----------
   const url = (p) => (g.base || '') + 'assets/' + p; let done = 0, total = 1, bg = false; const tick = () => { if (bg) return; done++; if (g.onProgress) g.onProgress(Math.min(1, done / total)); };
-  const need = async (p, how) => { const r = await fetch(url(p)); if (!r.ok) throw new Error(p + ' ' + r.status); return r[how](); };
+  const need = async (p, how) => { const r = await getFile(url(p)); return r[how](); };
   async function gz(p) { let n = 0; const b = await unzip(url(p), bg ? null : (k) => { n += k; LOAD.bytes(k); }); if (n) setTimeout(() => LOAD.bytes(-n), 60); tick(); return b; }
   const json = async (p) => { const j = await need(p, 'json'); tick(); return j; };
-  async function image(p) { const im = new Image(); im.src = url(p); await im.decode(); tick(); return im; }
+  async function image(p) { const im = await getImage(url(p)); tick(); return im; }
   async function tex(p, o = {}) { const t = new THREE.Texture(await image(p)); t.colorSpace = o.srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.wrapS = t.wrapT = o.clamp ? THREE.ClampToEdgeWrapping : THREE.RepeatWrapping; t.flipY = !!o.flip; t.anisotropy = o.aniso || 4; t.generateMipmaps = o.mip !== false; t.minFilter = o.mip === false ? THREE.LinearFilter : THREE.LinearMipmapLinearFilter; t.needsUpdate = true; renderer.initTexture(t); return t; }
   async function pixels(p) {                         // полоса квадратов → точки слоёв подряд
     const im = await image(p), w = im.width, n = im.height / w, c = document.createElement('canvas'); c.width = w; c.height = im.height; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0); const d = new Uint8Array(x.getImageData(0, 0, w, im.height).data.buffer), row = w * 4;
