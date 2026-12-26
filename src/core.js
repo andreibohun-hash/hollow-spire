@@ -90,7 +90,7 @@ const CFG = {
   PARRY: 0.35,           // отражение: схватил бьющего или снаряд за столько секунд до удара (золотое кольцо)
   PARRY_HIT: 0.35, PARRY_SLOW: [0.35, 0.25], PARRY_BOSS: 120, BACK_BOSS: 260, BACK_HIT: 130,   // отражение: урон нападавшему долей здоровья; вязкое время (с, ход); боссу за ближний удар и за свой снаряд (числа × сила палочки: вещи двигают босса); обычному за его снаряд
   STYLE_T: 6, STYLE_MAX: 5, STYLE_K: 0.2,   // стиль: пауза, предел, прибавка опыта и искр за каждую ступень
-  DUEL: [6.0, 2.0, 0.17, 14, 5, 0.66, 0.33, 9],   // поединок лучей: время, сколько надо продержать, допуск (доли ширины), урон за проигрыш (не убивает), сколько босс открыт, пороги здоровья, пауза до повтора после проигрыша
+  DUEL: [6.0, 2.0, 0.17, 14, 5, 0.66, 0.33, 9, 6, 0.34, 0.25],   // поединок лучей: время после первого касания, сколько надо продержать, допуск (доли ширины), урон за проигрыш (не убивает), сколько босс открыт, пороги здоровья, пауза до повтора после проигрыша; сколько мир ждёт палец, допуск для пальца, который уже держит, как быстро тает счёт без пальца
   RUSH: [0.45, 1.35],    // бросок босса издалека: прибавка к замаху, с; множитель удара
   BOOK_T: 14, BOOK_FAR: 8,   // книга открывается в затишье: не чаще раза в столько секунд и когда враг не ближе стольких метров
   BOSS_SPARK: 0.15, BOSS_BODY: 2.6, BOSS_OPEN: 2.2, BOSS_LAMP: 1.3, BOSS_DUEL: 0.15, BOSS_K: [[1.9, 3.25, 4.0], [8, 10, 12]], BOSS_DMG: 0.95, BOSS_CONE: 0.80, BOSS_PROP: [2, 9],   // босс: доля урона искр (искры — добивание); множитель урона брошенным; множитель, пока открыт; люстре; доля здоровья за выигранный поединок; здоровье босса по местам и курсам (своя ручка: бой 40–70 с) и его удар в долях удара места; конус доводки брошенного в босса, рад; сколько предметов держать в зале и пауза до нового, с
@@ -118,7 +118,7 @@ const CFG = {
   GUARD: 22,             // сколько веса врагов заполняет стража
   GUARD_R: 24,           // сколько метров пробегает страж
   FREE_T: 5,             // сколько секунд сундук колдует без зарядки
-  LESSON: [5.4, 0.05, 0.6, 12, 6],   // урок: с какой дистанции стоит время, его ход, здоровье учебной мантии, откуда она выходит, м; сколько секунд показывают страницу со словом
+  LESSON: [5.4, 0.05, 0.6, 12, 6, 14],   // урок: с какой дистанции стоит время, его ход, здоровье учебной мантии, откуда она выходит, м; сколько секунд показывают страницу со словом; сколько — бросок в босса
 };
 // Искра: 4,25 вспышки в секунду. Она ослабляет и копит взмахи, а не убивает толпу
 const WAND = { rpm: 255, dmg: 30, mag: 13, spread: 0.0030, kick: 0.0070, fast: 0.90, slow: 1.70, push: 0.4 };
@@ -387,7 +387,7 @@ function doorsOf(run, P) {
 }
 
 // Уроки пальца: каждый на своих мантиях, одна или две; идут первыми, пока не выучены (UPRAVLENIE.md). catch и word приходят сами — на первом снаряде и первой странице со словом
-const TEACH = ['throw', 'mate', 'red'], LEARN = [...TEACH, 'catch', 'word'];
+const TEACH = ['throw', 'mate', 'red'], LEARN = [...TEACH, 'catch', 'word', 'toss'];
 const teachGroup = (run, P, kind, at) => { const H = hardOf(run.n), n = kind === 'mate' ? 2 : 1; return { at, theme: (THEMES[P.id] || THEMES.castle)[0].id, q: Array.from({ length: n }, () => ({ t: 0, type: 'walker', sp: null })), n, hp: H.hp, v: 2.2, dmg: H.dmg, id: 800 + LEARN.indexOf(kind), done: false, left: n, t0: 0, last: 0, lesson: kind, elite: false }; };
 // Где выходит учебная мантия: прямо перед героем; двое — рядом, с просветом
 const teachSpot = (W, kind, i) => { const s = Math.min(W.base + CFG.LESSON[3], W.gate - 1.5), w = wallAt(W.P, s), x = pathX(W.P, s) + (kind === 'mate' ? (i ? 0.95 : -0.95) : 0); return { s, x: clampN(x, w[1] + 0.6, w[2] - 0.6), y: 0, kind: 'far' }; };
@@ -882,7 +882,7 @@ const grabSlow = (W) => { const G = W.grab, g = CFG.GRAB; return !G ? 1 : W.less
 function lookStep(W, real) {
   const C = W.cam, k = W.lesson ? [CFG.LOOK[0] * 0.4, ...CFG.LOOK.slice(1)] : CFG.LOOK, live = W.z.filter((z) => hittable(z) && z.state !== 'fly' && z.s > W.base + 0.6 && (z.s - W.base < 9 || z.d.boss)), pr = W.parry && W.parry.T - W.parry.t < CFG.LOOK_T ? W.parry : null; let o = W.duel ? W.z.find((q) => q.id === W.duel.id) : pr ? (pr.junk ? W.junk.find((j) => j.id === pr.junk) : W.z.find((q) => q.id === pr.id)) : null; if (!o) for (const z of live) if (!o || z.s < o.s) o = z;
   C.on += ((o ? 1 : 0) - C.on) * Math.min(1, real * 3); if (W.in.down && !W.duel && !W.stream || W.done) return; let y = 0, p = -0.02;
-  if (o) { let lo = Math.atan2(o.x - W.px, Math.max(1.5, o.s - W.base)), hi = lo; if (!W.duel) for (const z of live) if (z.s - W.base < 7.5) { const a = Math.atan2(z.x - W.px, z.s - W.base); lo = Math.min(lo, a); hi = Math.max(hi, a); } const c = o.d ? midOf(o) : [o.x, o.y, o.s], g = angles(W, c[0], c[1], c[2]), off = g[0] - C.yaw, m = k[0] + 0.04; y = hi - lo < 2 * m ? clampN(C.yaw, hi - m, lo + m) : Math.abs(off) > k[0] ? g[0] - Math.sign(off) * k[0] * 0.75 : C.yaw; const q = g[1] - C.pitch; const dn = o.low ? 0.12 : 0.22; p = q > 0.30 ? g[1] - 0.26 : q < -dn - 0.04 ? g[1] + dn : C.pitch; }   /* к ползущему взгляд опускается сильнее: у самых ног его закрывали рука и значки */
+  if (o) { let lo = Math.atan2(o.x - W.px, Math.max(1.5, o.s - W.base)), hi = lo; if (!W.duel) for (const z of live) if (z.s - W.base < 7.5) { const a = Math.atan2(z.x - W.px, z.s - W.base); lo = Math.min(lo, a); hi = Math.max(hi, a); } const c = o.d ? midOf(o) : [o.x, o.y, o.s], g = angles(W, c[0], c[1], c[2]), off = g[0] - C.yaw, k0 = W.duel ? 0.03 : W.mode === 'boss' && (pr || o === W.boss) ? 0.07 : k[0], m = k0 + 0.04;   /* босс, его снаряд и луч — ближе к середине: у края кадра не видно, что просят */ y = hi - lo < 2 * m ? clampN(C.yaw, hi - m, lo + m) : Math.abs(off) > k0 ? g[0] - Math.sign(off) * k0 * 0.75 : C.yaw; const q = g[1] - C.pitch; const dn = o.low ? 0.12 : 0.22; p = q > 0.30 ? g[1] - 0.26 : q < -dn - 0.04 ? g[1] + dn : C.pitch; }   /* к ползущему взгляд опускается сильнее: у самых ног его закрывали рука и значки */
   const v = Math.min(1, real * (pr ? k[3] : k[2])); const mx = (W.duel ? 9 : pr ? k[6] : k[5]) * (W.stream ? 0.6 : 1) * real, turn = (d) => clampN(d * v, -mx, mx); C.yaw += turn(clampN(y, -k[1], k[1]) - C.yaw); C.pitch += turn(clampN(p, -k[4], k[4]) - C.pitch);   /* не быстрее, чем успевает палец: враг не должен уезжать из-под него */
 }
 // В кого летят искры: сперва в замахнувшегося, потом в ближнего; вещи и снаряды они не трогают — это дело пальца
@@ -893,7 +893,7 @@ function sparkAt(W) {
 // Второй режим пальца: run.ctl === 'cast'. На углах ромба искра и до трёх заклинаний из рюкзака. Коснулся угла — заклинание зажглось на палочке (W.armed), дальше палец тычет во врага или сразу тянет от угла к врагу.
 // Искра льётся, пока палец на экране. Перо (levo) поднимает врага, и палец его швыряет — это прежний бросок. Остальные срабатывают на том, над кем отпустил, и копятся каждое своё время. Красного врага сбивает любое касание
 const isCast = (W) => W.run.ctl === 'cast', SPELL_AT = { levo: 0, ignis: 0, glacies: 0, fulmen: 40, ventus: 80, cometa: 120 };   // с какого рекорда, м, заклинание лежит в рюкзаке; найденное в походе остаётся сразу
-const TEACH_C = ['spark', 'throw', 'mate', 'red'], LEARN_C = [...TEACH_C, 'catch', 'word'], tipOf = (ctl) => (ctl === 'cast' ? 'c_' : 'l_'), learnOf = (ctl) => (ctl === 'cast' ? LEARN_C : LEARN);
+const TEACH_C = ['spark', 'throw', 'mate', 'red'], LEARN_C = [...TEACH_C, 'catch', 'word', 'toss'], tipOf = (ctl) => (ctl === 'cast' ? 'c_' : 'l_'), learnOf = (ctl) => (ctl === 'cast' ? LEARN_C : LEARN);
 const teachOf = (run) => (run.ctl === 'cast' ? TEACH_C.filter((k) => (k !== 'throw' && k !== 'mate') || has(run, 'levo')) : TEACH);
 // Рюкзак: сколько заклинаний помещается (третье — с любой сумкой или после первого босса), что известно, что положено
 const kitMax = (s) => 2 + (wornOf(s, 'satchel') || (s.passed | 0) > 0 || s.all ? 1 : 0), spellKnown = (s, id) => !!(s.all || (s.words && s.words[id]) || (+s.best || 0) >= SPELL_AT[id]);
@@ -957,7 +957,7 @@ function castPointer(W, type, x, y) {
 }
 // Каждый шаг: заклинания копятся; потраченное гаснет; перо, поднесённое к врагу, хватает его, когда палец на нём задержался
 function castStep(W, real, dt) {
-  const I = W.in, run = W.run, L = W.lesson; if (L && L.kind !== 'red' && L.kind !== 'catch') { W.flicks = Math.max(W.flicks, 1); W.cds = {}; } for (const id in W.cds) if (W.cds[id] > 0 && (W.cds[id] -= dt) <= 0) { W.cds[id] = 0; emit(W, 'charged', { id }); }
+  const I = W.in, run = W.run, L = W.lesson; if (L && L.kind !== 'red' && L.kind !== 'catch') { W.flicks = Math.max(W.flicks, 1); if (L.kind !== 'toss') W.cds = {}; } for (const id in W.cds) if (W.cds[id] > 0 && (W.cds[id] -= dt) <= 0) { W.cds[id] = 0; emit(W, 'charged', { id }); }
   if (!W.grab && !spellReady(W, W.armed)) W.armed = 'spark'; if (W.aimAt && !hittable(W.aimAt.z)) W.aimAt = null; const aim = I.down && !W.grab && !I.spent && W.armed !== 'spark' && (I.out || !I.orb); W.aimT = aim ? (W.aimT || 0) + real : 0;
   if (aim && I.orb && W.armed === 'levo') { const T = pick(W, I.x, I.y, CFG.TOUCH), k = T ? (T.z ? 'z' + T.z.id : T.junk ? 'j' + T.junk.id : T.prop ? 'p' + T.prop.id : 'h') : ''; if (T && T.z) W.aimAt = { z: T.z }; else W.aimAt = null; const v = Math.hypot(I.x - (I.px === undefined ? I.x : I.px), I.y - (I.py === undefined ? I.y : I.py)) / real; I.px = I.x; I.py = I.y; if (k && k === I.dz) I.dw += real * (v < 0.6 ? 1 : 0.15); else { I.dz = k; I.dw = 0; }   /* хватает там, где палец притормозил: пронёс мимо соседа — сосед не в счёт */ if (k && I.dw >= CFG.CAST.dwell) { W.aimAt = null; if (T.z) breakHit(W, T.z); if (!T.z || T.z.state !== 'dead') grab(W, T, I.x, I.y, false); } }
   if (L && L.kind === 'spark' && W.target) { L.on = (L.on || 0) + real; if (L.on > 0.7) learned(W, 'spark'); }
@@ -1043,13 +1043,18 @@ function startBoss(W) { const P = W.P, n = W.run.n, H = hardOf(depth(W.run, P.bo
 function bossDown(W, z) { const run = W.run, first = run.beaten !== run.n; run.beaten = run.n; run.after = true; markAt(run, W.base); if (run.meta.lore) delete run.meta.lore[run.n]; if (first) { run.points += CFG.BOSS_POINT; run.places++; run.picks++; run.rareNext = 'boss'; earn(W, CFG.PAY_BOSS * payOf(run.n)); healRun(run, CFG.BOSS_HEAL); } W.open = true; W.mode = 'walk'; emit(W, 'bossdown', { id: z.id, type: z.type }); findItem(W, 'boss', z); }   /* победа засчитывается один раз на место похода; run.after — «Продолжить» вернёт к открытому выходу, а не к живому боссу */
 // Поединок лучей: узел дрожит между героем и боссом, палец ведёт его к боссу. k: −1 — узел у героя, 1 — у босса
 function duelNode(W, z) { const D = W.duel, c = midOf(z), a = [W.px + 0.15, W.fy + CFG.EYE - 0.25, W.base + 0.9], u = 0.5 + 0.3 * D.k, w = 0.5 + 0.5 * Math.min(1, D.t / 1.5); D.x = a[0] + (c[0] - a[0]) * u + (Math.sin(D.t * 2.9 + 1) * 0.40 + Math.sin(D.t * 7.1) * 0.05) * w; D.y = a[1] + (c[1] + 0.3 - a[1]) * u + (Math.sin(D.t * 3.7) * 0.24 + Math.sin(D.t * 8.3 + 2) * 0.04) * w; D.s = a[2] + (c[2] - a[2]) * u; const g = angles(W, D.x, D.y, D.s); D.yaw = g[0]; D.pitch = g[1]; }
-function startDuel(W, z) { z.duels++; releaseSlot(W, z); z.state = 'duel'; z.st = 0; if (W.grab) letGo(W, 'cancel'); W.duel = { id: z.id, t: 0, T: CFG.DUEL[0], k: 0, hold: 0, on: false, x: 0, y: 0, s: 0, yaw: 0, pitch: 0 }; for (const j of W.junk) j.dead = true; for (const q of W.z) if (q !== z && q.state === 'strike' && !q.did) { releaseSlot(W, q); q.slot = -1; q.state = 'walk'; q.st = 0; }   /* поединок честный: остальные ждут */ duelNode(W, z); emit(W, 'duel', { id: z.id, T: CFG.DUEL[0] }); }
-// Палец на луче: у узла или между узлом и боссом
-function duelOn(W, z) { const D = W.duel, I = W.in, c = midOf(z); if (!I.down) return false; const a = proj(W, D.x, D.y, D.s), b = proj(W, c[0], c[1], c[2]); if (!a || !b) return true; const ux = b[0] - a[0], uy = b[1] - a[1], u = clampN(((I.x - a[0]) * ux + (I.y - a[1]) * uy) / (ux * ux + uy * uy || 1), 0, 1), r = Math.max(CFG.DUEL[2], (z.d.r + 0.25) * b[2] * u); return Math.hypot(I.x - a[0] - ux * u, I.y - a[1] - uy * u) < r; }
+function startDuel(W, z) { z.duels++; releaseSlot(W, z); z.state = 'duel'; z.st = 0; if (W.grab) letGo(W, 'cancel'); W.duel = { id: z.id, t: 0, c: 0, met: false, T: CFG.DUEL[0], k: 0, hold: 0, on: false, x: 0, y: 0, s: 0, yaw: 0, pitch: 0 }; for (const j of W.junk) j.dead = true; for (const q of W.z) if (q !== z && q.state === 'strike' && !q.did) { releaseSlot(W, q); q.slot = -1; q.state = 'walk'; q.st = 0; }   /* поединок честный: остальные ждут */ duelNode(W, z); emit(W, 'duel', { id: z.id, T: CFG.DUEL[0] }); }
+// Палец на луче: где угодно от острия через узел до босса. Кто уже держит, может не шевелиться: узел дрожит, а палец — нет
+function duelOn(W, z) {
+  const D = W.duel, I = W.in, c = midOf(z); if (!I.down) return false; const a = proj(W, D.x, D.y, D.s), b = proj(W, c[0], c[1], c[2]), o = proj(W, W.px + 0.15, W.fy + CFG.EYE - 0.25, W.base + 0.9); if (!a || !b) return true;
+  const off = (p, q, w) => { const ux = q[0] - p[0], uy = q[1] - p[1], u = clampN(((I.x - p[0]) * ux + (I.y - p[1]) * uy) / (ux * ux + uy * uy || 1), 0, 1); return Math.hypot(I.x - p[0] - ux * u, I.y - p[1] - uy * u) - (w ? w * u : 0); }, r = D.on ? CFG.DUEL[9] : CFG.DUEL[2];
+  return off(a, b, Math.max(0, (z.d.r + 0.25) * b[2] - r)) < r || !!o && off(o, a, 0) < r;
+}
 function duelStep(W, dt) {
-  const D = W.duel, z = W.z.find((q) => q.id === D.id); if (!z || !hittable(z)) { W.duel = null; return; } D.t += dt; duelNode(W, z); D.on = duelOn(W, z); D.k = clampN(D.k + (D.on ? dt / CFG.DUEL[1] : -dt * 0.45), -1, 1); D.hold = clampN(D.k, 0, 1);
-  if (D.k < 1 && D.t < D.T) return; const win = D.k >= 1; W.duel = null; emit(W, 'duelend', { id: z.id, win });
-  if (win) { z.state = 'open'; z.st = 0; z.open = CFG.DUEL[4]; z.lost = 0; W.flicks = W.flickMax; z.hp = Math.max(1, z.hp - z.hp0 * CFG.BOSS_DUEL); emit(W, 'hit', { id: z.id, part: 'torso', armor: false, dmg: z.hp0 * CFG.BOSS_DUEL, p: midOf(z), blast: true, duel: true }); }
+  const D = W.duel, z = W.z.find((q) => q.id === D.id); if (!z || !hittable(z)) { W.duel = null; return; } D.t += dt; duelNode(W, z); D.on = duelOn(W, z); if (D.on) D.met = true; if (D.met || D.t > CFG.DUEL[8]) D.c += dt;   /* мир ждёт палец: пока игрок читает, время не идёт и счёт не падает */
+  D.k = clampN(D.k + (D.on ? dt / CFG.DUEL[1] : D.c > 0 ? -dt * CFG.DUEL[10] : 0), D.met ? 0 : -1, 1); D.hold = clampN(D.k, 0, 1);
+  if (D.k < 1 && D.c < D.T) return; const win = D.k >= 1; W.duel = null; emit(W, 'duelend', { id: z.id, win });
+  if (win) { z.state = 'open'; z.st = 0; z.open = CFG.DUEL[4]; z.lost = 0; W.flicks = W.flickMax; if (isCast(W)) W.cds = {}; z.hp = Math.max(1, z.hp - z.hp0 * CFG.BOSS_DUEL); emit(W, 'hit', { id: z.id, part: 'torso', armor: false, dmg: z.hp0 * CFG.BOSS_DUEL, p: midOf(z), blast: true, duel: true }); }
   else { const run = W.run, dmg = Math.min(CFG.DUEL[3], run.hp - 1); z.state = 'walk'; z.st = 0; z.tick = 0; z.lost = (z.lost || 0) + 1; if (z.lost < 3) { z.duels--; z.duelT = CFG.DUEL[7]; } else z.lost = 0;   // проигрыш не убивает: урон и повтор (до трёх раз)
     W.safe = CFG.HURT_SAFE; if (dmg > 0) { run.hp -= dmg; emit(W, 'hurt', { id: z.id, hp: run.hp, dmg, x: 0, duel: true }); } }
 }
@@ -1122,6 +1127,7 @@ function lessonStep(W) {
     else { if ((z.state === 'walk' || z.state === 'ready') && z.s - W.base < C[0] + 1.4) { releaseSlot(W, z); z.slot = -1; z.state = 'strike'; z.st = 0; z.did = false; z.rush = true; z.wT = 1.5; emit(W, 'windup', { id: z.id, zid: z.id, time: 1.5 }); } const left = strikeLeft(z); wait = left < CFG.PARRY - 0.03; if (left < 0.2) slow = 0; }
   } else if (W.mode === 'walk' || W.mode === 'boss') {
     const j = learn.catch && !W.duel && W.junk.find((q) => !q.dead && !q.back); if (j) { K = 'catch'; id = j.own; junk = j.id; const left = j.T - j.t; wait = !j.held && left < 0.5; if (left < 0.33) slow = 0; }
+    else if (W.mode === 'boss') { const T = learn.toss && !W.duel && (W.tossT || 0) < C[5] ? tossOf(W) : null; if (T) { K = 'toss'; id = T.id; mate = W.boss.id; wait = quiet = true; slow = 0.12; W.flicks = Math.max(W.flicks, 1); W.tossT = (W.tossT || 0) + CFG.DT; } }   /* у босса свой урок: чем его бить; урок слова тут не к месту */
     else if (isCast(W)) { const id0 = learn.word && !W.duel && W.wordT < C[4] && !W.junk.length && !W.z.some((z) => strikeLeft(z) < 9) ? DIRS.map((d) => run.forms[d]).find((w) => w && w !== 'levo' && spellReady(W, w)) : null, near = id0 && W.z.filter((z) => standing(z) && z.s - W.base > 1.8 && z.s - W.base < 7.5 && Math.abs(angles(W, z.x, z.fy, z.s)[0] - W.cam.yaw) < 0.2).sort((p, q) => p.s - q.s)[0]; if (near) { K = 'word'; id = near.id; word = id0; wait = true; slow = 0.12; W.wordT += CFG.DT; } }
     else if (learn.word && W.flicks >= 1 && !W.duel && W.wordT < C[4]) { dir = DIRS.find((d) => run.forms[d]) || null; const near = W.z.filter((z) => standing(z) && !heavy(z) && !z.d.tough && z.s - W.base > 1.8 && z.s - W.base < 6.5 && Math.abs(angles(W, z.x, z.fy, z.s)[0] - W.cam.yaw) < 0.2).sort((p, q) => p.s - q.s)[0], G = W.grab; if (dir && (near || (G && G.z && !G.heavy)) && !W.junk.length && !W.z.some((z) => strikeLeft(z) < 9)) { K = 'word'; id = G && G.z ? G.id : near.id; word = run.forms[dir]; wait = true; slow = 0.12; W.wordT += CFG.DT; } }
   }
@@ -1129,9 +1135,19 @@ function lessonStep(W) {
   L.id = id; L.mate = mate; L.junk = junk; L.wait = wait && !W.grab; if (isCast(W) && K === 'throw' && z0(W, id)) L.up = true; else L.up = false; L.quiet = quiet; L.dir = dir; L.word = word; L.t += CFG.DT; const n = run.tries.mate || 0; L.cone = n > 1 ? 3.2 : n > 0 ? 2 : 1.1; return L.wait ? slow : 1;
 }
 const z0 = (W, id) => { const z = W.z.find((q) => q.id === id); return !!z && z.state === 'hang' && z.hung; };
+// Кого сейчас можно швырнуть в босса: врага в руке или ближнего, если рядом никто не бьёт и босс виден
+function tossOf(W) {
+  const b = W.boss, G = W.grab, see = (z, a) => Math.abs(angles(W, z.x, z.fy, z.s)[0] - W.cam.yaw) < a; if (!b || !standing(b) || b.state === 'entry' || b.state === 'open' || b.s - W.base > 14 || isCast(W) && !DIRS.some((d) => W.run.forms[d] === 'levo')) return null; if (G) return G.z && !G.heavy ? G.z : null;
+  if (W.junk.some((j) => !j.dead) || W.z.some((z) => strikeLeft(z) < 9) || !see(b, 0.3)) return null; return W.z.filter((z) => z !== b && (standing(z) || z.state === 'hang' && z.hung) && !heavy(z) && !z.d.tough && z.s - W.base > 1.8 && z.s - W.base < 8 && see(z, 0.24)).sort((p, q) => p.s - q.s)[0] || null;
+}
+// Что делать с боссом прямо сейчас: одно слово, важное вперёд. duel — палец на луч, hold — держи, open — босс открыт, catch — летит снаряд, red — бьёт сам, toss — есть кого швырнуть, spell — готово заклинание
+function bossTip(W) {
+  const b = W.mode === 'boss' && W.boss; if (!b || W.done || b.state === 'dead' || b.state === 'entry') return ''; if (W.duel) return W.duel.on ? 'hold' : 'duel'; if (W.grab || W.beast) return ''; if (b.state === 'open') return 'open'; if (W.junk.some((j) => !j.dead && !j.back)) return 'catch'; if (b.state === 'strike' && !b.did) return 'red';
+  if (tossOf(W) && (isCast(W) ? spellReady(W, 'levo') : W.flicks >= 1)) return 'toss'; return isCast(W) && DIRS.some((d) => W.run.forms[d] && W.run.forms[d] !== 'levo' && spellReady(W, W.run.forms[d])) ? 'spell' : '';
+}
 function learned(W, kind) { if (!W.run.learn[kind]) return; W.run.learn[kind] = false; for (const z of W.z) if (z.lesson === kind) z.lesson = null; emit(W, 'learned', { kind }); }
 // Бросок сделан: урок выучен?
-function taught(W, z, ev) { const n = W.run.learn, k = z && z.lesson; if (k === 'throw' && n.throw && (!isCast(W) || ev.dir !== 'up' || ev.combo)) learned(W, 'throw'); else if (k === 'mate' && n.mate) { if (ev.to === 'foe') learned(W, 'mate'); else W.run.tries.mate = (W.run.tries.mate || 0) + 1; } if (ev.word && n.word && !isCast(W)) learned(W, 'word'); }
+function taught(W, z, ev) { const n = W.run.learn, k = z && z.lesson; if (k === 'throw' && n.throw && (!isCast(W) || ev.dir !== 'up' || ev.combo)) learned(W, 'throw'); else if (k === 'mate' && n.mate) { if (ev.to === 'foe') learned(W, 'mate'); else W.run.tries.mate = (W.run.tries.mate || 0) + 1; } if (ev.word && n.word && !isCast(W)) learned(W, 'word'); if (n.toss && ev.to === 'foe' && W.boss && ev.tid === W.boss.id) learned(W, 'toss'); }
 function teachQueue(W, kind, i, t) { W.q.push({ t: W.t + t, type: 'walker', sp: teachSpot(W, kind, i), g: { id: -1, hp: W.H.hp, v: 2.2, dmg: 1 }, lesson: kind }); W.q.sort((a, b) => a.t - b.t); }
 // Учебная мантия погибла раньше, чем получилось: выходит новая
 function lessonEnd(W, z) { const k = z.lesson; if (k && W.run.learn[k] && k !== 'mate') teachQueue(W, k, 0, 1); else if (k === 'mate' && W.run.learn.mate && !W.z.some((q) => q !== z && q.lesson && hittable(q))) { teachQueue(W, k, 0, 0.8); teachQueue(W, k, 1, 0.8); } }
