@@ -289,7 +289,7 @@ const floorAt = (P, s) => { const f = P.floor; if (!f || !f.length) return 0; if
 const groundAt = (P, s) => { let g = 'stone'; for (const [a, k] of P.ground || []) if (s >= a) g = k; return g; };
 const wallAt = (P, s) => { let w = null; for (const q of P.walls) { if (q[0] > s) break; w = q; } return w || [0, -99, 99]; };
 const ceilAt = (P, s) => { let z = null; for (const q of P.zones || []) if (s >= q.s) z = q; return z ? (z.ceil !== undefined ? z.ceil : z.out ? 0 : CFG.CEIL) : CFG.CEIL; };   // потолок над полом, м; 0 — небо
-setPlace('castle', plainPlace('castle', 112, 0.7)); setPlace('library', plainPlace('library', 116, 0.8)); setPlace('forest', plainPlace('forest', 122, 0.9));
+/* длины — как у настоящих мест: метры пройденного считаются и до загрузки файла */ setPlace('castle', plainPlace('castle', 112, 0.7)); setPlace('library', plainPlace('library', 118, 0.8)); setPlace('forest', plainPlace('forest', 120, 0.9));
 
 function mulberry32(seed) {
   let a = seed >>> 0;
@@ -501,7 +501,7 @@ function shatter(W, z, info) {     // лёд раскалывается от л�
 }
 /* сколько врагов сейчас замахнулось (кроме z); замок первого курса: больше HIT0[1] разом не замахиваются */
 const windsOf = (W, z) => { let n = 0; for (const q of W.z) if (q !== z && q.state !== 'dead' && ((q.state === 'strike' && !q.did) || q.state === 'wind')) n++; return n; }, calm = (W, z) => W.run.n === 0 && windsOf(W, z) >= CFG.HIT0[1];
-function releaseSlot(W, z) { if ((z.state === 'strike' && !z.did) || z.state === 'wind') emit(W, 'windoff', { id: z.id, zid: z.id, ranged: z.state === 'wind' }); const i = W.slots.indexOf(z.id); if (i >= 0) W.slots[i] = null; const k = W.ring.indexOf(z.id); if (k >= 0) W.ring[k] = null; z.ring = -1; return -1; }
+function releaseSlot(W, z) { if ((z.state === 'strike' && !z.did) || z.state === 'wind') emit(W, 'windoff', { id: z.id, zid: z.id, ranged: z.state === 'wind' }); const i = W.slots.indexOf(z.id); if (i >= 0) W.slots[i] = null; const k = W.ring.indexOf(z.id); if (k >= 0) W.ring[k] = null; z.ring = -1; z.slot = -1; return -1; }   // и у врага, и в списке: иначе на одном месте дерутся двое
 const STYLE_OF = { wall: 'smash', floor: 'smash', ceil: 'smash', door: 'smash', solid: 'smash', slam: 'slam', body: 'strike', prop: 'strike', void: 'void', lamp: 'lamp', glass: 'glass', fire: 'fire', shelf: 'shelf', web: 'web', spike: 'spike', reflect: 'reflect', boom: 'boom', word: 'word', topple: 'topple', guard: 'guard' };
 const busy = (W, g) => W.z.some((z) => z.g === g.id && z.state !== 'dead') || W.q.some((q) => q.g && q.g.id === g.id);   // встреча ещё идёт: кто-то из неё жив или не вышел
 function kill(W, z, part, info) {
@@ -1082,7 +1082,7 @@ const freshSave = () => ({ v: 3, house: null, sparks: 0, points: 0, gear: {}, le
 function settle(s, r) {
   if (!r || typeof r !== 'object') return null; const n0 = Math.max(0, r.n0 | 0), sparks = Math.max(0, Math.round(+r.sparks || 0) + Math.max(0, (r.dup | 0) - (r.dupIn | 0))), points = Math.max(0, r.points | 0), m = Math.max(0, Math.floor(+r.dist || 0)), places = Math.max(0, r.places | 0, (r.n | 0) - n0 + (r.after === true || (typeof r.beaten === 'number' && r.beaten === r.n) ? 1 : 0));
   try { if (Array.isArray(r.found) && r.meta) keep(s, { found: r.found, kept: r.kept | 0, learn: r.learn || {}, meta: { wear: r.meta.wear || {} } }); } catch (e) { /* битый снимок: остальное всё равно сохраняется */ }
-  s.sparks = (+s.sparks || 0) + sparks; s.points = (s.points | 0) + points; s.best = Math.max(+s.best || 0, m); s.passed = Math.max(s.passed | 0, n0 + places); s.runs = (s.runs | 0) + 1; s.run = null; return (s.settled = { m, sparks, points, places, found: Array.isArray(r.found) ? r.found.length : 0 });
+  s.sparks = (+s.sparks || 0) + sparks; s.points = (s.points | 0) + points; s.best = Math.max(+s.best || 0, m); s.passed = Math.max(s.passed | 0, n0 + places); for (let i = 0; i < places; i++) if (s.lore) delete s.lore[n0 + i]; s.runs = (s.runs | 0) + 1; s.run = null; return (s.settled = { m, sparks, points, places, found: Array.isArray(r.found) ? r.found.length : 0 });
 }
 function migrate(old) {
   const s = freshSave(); if (!old || typeof old !== 'object') return s; if (old.v >= 2) { const o = { ...s, ...old, v: 3, run: null }; o.own = { ...s.own, ...(old.own || {}) }; o.wear = { ...(old.wear || s.wear) }; o.fresh = old.fresh || {}; if (old.v === 3 && old.run && old.run.v === RUN_V) o.run = old.run; else if (old.v === 3 && old.run) settle(o, old.run); return o; }

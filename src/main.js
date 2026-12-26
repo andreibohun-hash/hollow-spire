@@ -58,8 +58,9 @@ function room() {
 // ---------- Поход ----------
 // Снимок — вход в место, привал, дверь, смерть босса. Посреди участка в снимок его начала кладётся только «карман»: метры и искры не считаются дважды
 const snap = () => { save.run = JSON.parse(JSON.stringify(run)); store(); }, snapFind = () => { keep(save, run); if (W.mode === 'stop' || run.after || !save.run) return snap(); Object.assign(save.run, pocket(run)); store(); };
-// Страница взята или переброшена: на привале и на пороге, пока никто не упал, выбор сохраняется сразу. Метры, время и монеты остаются от входа, чтобы не посчитать их дважды
-const snapPick = () => { if (W.mode === 'stop' || run.after) return snap(); const q = save.run; if (!q || q.leg !== run.leg || q.n !== run.n || q.lvl !== run.lvl || q.xp !== run.xp || q.kills !== run.kills) return; const { dist, time, sparks, at } = q; snap(); Object.assign(save.run, { dist, time, sparks, at }); store(); };
+// Страница взята (t = 1) или переброшена (0). На привале и у выхода — полный снимок. На пороге — только пока идёт стартовая серия: страница от ключа или уровня посреди участка
+// откатывается вместе с участком, иначе её можно брать снова после каждой перезагрузки. Метры, монеты и находки остаются от входа
+let series = 0; const snapPick = (t) => { if (W.mode === 'stop' || run.after) return snap(); const q = save.run; if (!q || series < 1 || run.picks !== series - t) { series = 0; return; } series -= t; const { dist, time, sparks, at, atD, dup, dupIn, got, xp, lvl, kills } = q; snap(); Object.assign(save.run, { dist, time, sparks, at, atD, dup, dupIn, got, xp, lvl, kills }); store(); };
 // start(зерно, место): место 0…3, пройденные открыты навсегда
 function start(seed, from = 0) { run = createRun(seed || ((Date.now() ^ (save.runs * 2654435761)) >>> 0), metaOf(save, +from || 0)); log('run', { seed: run.seed, house: save.house }); travel(placeOf(run), () => createPlace(run), true); }
 function resume() { run = save.run; log('resume', { at: run.at, n: run.n }); travel(placeOf(run), () => createPlace(run), false); }
@@ -72,7 +73,7 @@ function travel(id, make, title) {
   show('trip'); gfx.fade = 1; toast(L[id][0], '', 99, true); after(15, () => card(L.slowWay, L.lostWayP, false)); gfx.loadPlace(id).then(() => { if (k === trip) in_(); }, () => card(L.lostWay, L.lostWayP, true));
 }
 function enter(w, title) {                    // место начинается из темноты или из белой мглы
-  gfx.use(w.place); gfx.fling.unit = L.m; gfx.year = w.lap; W = w; W.shapes = gfx.shapes; gfx.reset(); evq.length = 0; later = []; acc = 0; gfx.doorsTo(run.leg - (run.atDoor ? 1 : 0)); gfx.fade = gfx.white > 0.5 ? 0 : 1; gfx.whiteHold = false; Object.assign(cam_, { w: 0, look: 0, dead: 0, fall: 0, foe: null, lean: 0, y: 0, vy: 0, px: 0, vp: 0, r: 0, vr: 0, first: true, eye: null, ey: 0, ep: 0, v: 0, f: 0, bs: 0, nx: 0, nv: 0, run: 0, soft: 0 }); gfx.killer = 0; snap(); show('play'); hudAll(); paintHouse();
+  gfx.use(w.place); gfx.fling.unit = L.m; gfx.year = w.lap; W = w; W.shapes = gfx.shapes; gfx.reset(); evq.length = 0; later = []; acc = 0; gfx.doorsTo(run.leg - (run.atDoor ? 1 : 0)); gfx.fade = gfx.white > 0.5 ? 0 : 1; gfx.whiteHold = false; Object.assign(cam_, { w: 0, look: 0, dead: 0, fall: 0, foe: null, lean: 0, y: 0, vy: 0, px: 0, vp: 0, r: 0, vr: 0, first: true, eye: null, ey: 0, ep: 0, v: 0, f: 0, bs: 0, nx: 0, nv: 0, run: 0, soft: 0 }); gfx.killer = 0; series = W.mode === 'stop' || run.after ? 0 : run.picks; snap(); show('play'); hudAll(); paintHouse();
   toast(L[W.place][0], L.course[Math.min(6, W.lap - 1)], 2.4, true); if (run.picks > 0) after(1.6, openBook);
 }
 function openBook() { if (screen !== 'play' || !run.picks || W.done || W.sign) return; setHold(W, false); book(); }
